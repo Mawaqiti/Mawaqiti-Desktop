@@ -4,7 +4,7 @@
   import { ArrowLeft, MapPin, Maximize2, Minimize2, Minus, Settings2, X } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { PRAYERS, alertSchedule, loadSettings, nextPrayer, recommendedMethod, saveSettings, timesFor, type Settings } from "$lib/prayer";
-  import { DICT, fmt, fmtDay, fmtHijri, i18n } from "$lib/i18n.svelte";
+  import { DICT, fmt, fmtDay, fmtHijri, i18n, inTime } from "$lib/i18n.svelte";
   import { ICONS, enter, spotlight } from "$lib/ui";
   import Rolling from "$lib/Rolling.svelte";
   import SettingsPage from "$lib/SettingsPage.svelte";
@@ -33,10 +33,13 @@
   const pct = (d: Date) =>
     times ? Math.min(100, Math.max(0, ((+d - +times.fajr) / (+times.isha - +times.fajr)) * 100)) : 0;
 
-  // Hand the next two days of alerts to Rust; refreshed daily and on settings change.
+  // Hand a year of alerts to Rust, with the tray texts in the current language;
+  // refreshed daily and whenever settings or the language change.
   $effect(() => {
     void day;
-    if (settings) invoke("set_schedule", { alerts: alertSchedule(settings, new Date()) });
+    if (!settings) return;
+    const labels = { names: t.prayers, inHM: t.inHM, inM: t.inM, open: t.open, quit: t.quit };
+    invoke("set_schedule", { alerts: alertSchedule(settings, new Date()), labels });
   });
 
   onMount(() => {
@@ -50,7 +53,7 @@
   };
   const inWords = (ms: number) => {
     const m = Math.ceil(ms / 60_000);
-    return t.inTime(Math.floor(m / 60), m % 60);
+    return inTime(Math.floor(m / 60), m % 60);
   };
 
   const win = getCurrentWindow();

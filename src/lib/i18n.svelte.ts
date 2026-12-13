@@ -34,7 +34,10 @@ const en = {
   nextPrayer: "Next prayer",
   at: "at",
   tomorrow: "tomorrow",
-  inTime: (h: number, m: number) => (h ? `in ${h}h ${m}m` : `in ${m} min`),
+  inHM: "in {h}h {m}m",
+  inM: "in {m} min",
+  open: "Open Mawaqiti",
+  quit: "Quit",
   endOfFajr: "End of Fajr",
   passed: "Passed",
   upcoming: "Upcoming",
@@ -56,8 +59,8 @@ const en = {
   change: "Change",
   method: "Calculation method",
   methodHint: "Use the one your local mosque follows.",
-  recommendedFor: (country: string) => `Recommended for ${country}.`,
-  usuallyUses: (country: string, method: string) => `${country} usually uses ${method}.`,
+  recommendedHere: "Recommended for your area.",
+  usuallyUses: (method: string) => `Your area usually uses ${method}.`,
   useRecommended: "Use recommended",
   recommendedTag: " (recommended)",
   asr: "Asr time",
@@ -111,7 +114,10 @@ const ar: typeof en = {
   nextPrayer: "الصلاة القادمة",
   at: "الساعة",
   tomorrow: "غدًا",
-  inTime: (h, m) => (h ? `بعد ${h} س ${m} د` : `بعد ${m} د`),
+  inHM: "بعد {h} س {m} د",
+  inM: "بعد {m} د",
+  open: "فتح مواقيتي",
+  quit: "إنهاء",
   endOfFajr: "نهاية وقت الفجر",
   passed: "مضت",
   upcoming: "قادمة",
@@ -131,8 +137,8 @@ const ar: typeof en = {
   change: "تغيير",
   method: "طريقة الحساب",
   methodHint: "اختر الطريقة التي يتّبعها مسجدك.",
-  recommendedFor: (country) => `الموصى بها في ${country}.`,
-  usuallyUses: (country, method) => `المعتمد عادةً في ${country}: ${method}.`,
+  recommendedHere: "الموصى بها لمنطقتك.",
+  usuallyUses: (method) => `المعتمد عادةً في منطقتك: ${method}.`,
   useRecommended: "استخدم الموصى بها",
   recommendedTag: " (موصى بها)",
   asr: "وقت العصر",
@@ -171,4 +177,7 @@ export const fmt = (d: Date) => d.toLocaleTimeString(locale(), { hour: "2-digit"
 export const fmtDay = (d: Date) => d.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
 export const fmtHijri = (d: Date) =>
   new Intl.DateTimeFormat(`${i18n.lang}-u-ca-islamic-umalqura-nu-latn`, { day: "numeric", month: "long", year: "numeric" }).format(d);
-export const countryName = (code: string) => new Intl.DisplayNames([i18n.lang], { type: "region" }).of(code.toUpperCase());
+
+/** "in 1h 23m" / "in 5 min" in the current language (the tray builds the same text in Rust from inHM/inM). */
+export const inTime = (h: number, m: number) =>
+  (h ? DICT[i18n.lang].inHM : DICT[i18n.lang].inM).replace("{h}", String(h)).replace("{m}", String(m));

@@ -3,7 +3,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { Bell, Check, ChevronDown, MapPin } from "@lucide/svelte";
   import { METHODS, PRAYERS, nextPrayer, recommendedMethod, timesFor, type Method, type Settings } from "$lib/prayer";
-  import { DICT, countryName as regionName, fmt, i18n, setLang } from "$lib/i18n.svelte";
+  import { DICT, fmt, i18n, setLang } from "$lib/i18n.svelte";
   import { ACCENTS, LANGUAGES, applyAccent, loadPrefs, savePrefs, type Accent } from "$lib/prefs";
   import { ICONS, enter } from "$lib/ui";
   import CitySearch, { type Place } from "$lib/CitySearch.svelte";
@@ -20,7 +20,6 @@
   const update = (patch: Partial<Settings>) => onchange({ ...settings, ...patch });
   // Only recommend when we know the country (cities saved before it was stored have none).
   const recommended = $derived(settings.country ? recommendedMethod(settings.country) : null);
-  const countryName = $derived(settings.country ? regionName(settings.country) : null);
   const preview = $derived(timesFor(settings, new Date()));
 
   function pickCity(p: Place) {
@@ -131,8 +130,8 @@
             !recommended
               ? t.methodHint
               : settings.method === recommended
-                ? t.recommendedFor(countryName ?? "")
-                : t.usuallyUses(countryName ?? "", t.methods[recommended]),
+                ? t.recommendedHere
+                : t.usuallyUses(t.methods[recommended]),
           )}
           <div class="flex w-full items-center gap-2 sm:w-auto">
             {#if recommended && settings.method !== recommended}

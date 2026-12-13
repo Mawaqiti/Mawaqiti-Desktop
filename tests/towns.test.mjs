@@ -6,7 +6,7 @@ import { mawaqitiOffset } from "../src/lib/prayer.ts";
 
 const data = JSON.parse(readFileSync(new URL("../src/lib/data/towns.json", import.meta.url), "utf8"));
 
-test("every town has names and coordinates inside the region", () => {
+test("every town has names and plausible coordinates", () => {
   for (const c of data.cities) {
     assert.ok(c.ar?.trim() && c.en?.trim(), `missing name: ${JSON.stringify(c)}`);
     assert.ok(c.lat > 29.4 && c.lat < 33.4 && c.lng > 34.2 && c.lng < 35.95, `coordinates outside the region: ${c.en}`);

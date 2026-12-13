@@ -1,9 +1,10 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, Wry};
 
 #[derive(Deserialize, Serialize, Clone)]
 struct Alert {
@@ -12,10 +13,61 @@ struct Alert {
     soon: bool,
 }
 
+/// Tray texts in the app's language, sent with the schedule (Rust has no translations of its own).
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct Labels {
+    names: HashMap<String, String>, // prayer key -> display name
+    in_hm: String,                  // e.g. "in {h}h {m}m"
+    in_m: String,                   // e.g. "in {m} min"
+    open: String,
+    quit: String,
+}
+
 #[derive(Default)]
 struct State {
     alerts: Vec<Alert>,
     fired: u64,
+    labels: Labels,
+}
+
+/// The tray menu items whose text changes at runtime.
+struct TrayItems {
+    next: MenuItem<Wry>,
+    open: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
+}
+
+/// ("Asr · in 1h 23m", minutes left, prayer key) for the next prayer, or None before the window has sent a schedule.
+fn next_text(s: &State, now: u64) -> Option<(String, u64, String)> {
+    let next = s.alerts.iter().filter(|a| !a.soon && a.at > now).min_by_key(|a| a.at)?;
+    let name = s.labels.names.get(&next.prayer).unwrap_or(&next.prayer);
+    let mins = (next.at - now).div_ceil(60_000);
+    let left = if mins >= 60 {
+        s.labels.in_hm.replace("{h}", &(mins / 60).to_string()).replace("{m}", &(mins % 60).to_string())
+    } else {
+        s.labels.in_m.replace("{m}", &mins.to_string())
+    };
+    Some((format!("{name} · {left}"), mins, next.prayer.clone()))
+}
+
+/// Tray icon for the next prayer (the app's Lucide icon), with a red dot in its last 5 minutes.
+/// PNGs in icons/tray/ are rendered from the same icons src/lib/ui.ts uses.
+fn prayer_icon(prayer: &str, soon: bool) -> Option<tauri::image::Image<'static>> {
+    let png: &[u8] = match (prayer, soon) {
+        ("fajr", false) => include_bytes!("../icons/tray/fajr.png"),
+        ("fajr", true) => include_bytes!("../icons/tray/fajr-soon.png"),
+        ("dhuhr", false) => include_bytes!("../icons/tray/dhuhr.png"),
+        ("dhuhr", true) => include_bytes!("../icons/tray/dhuhr-soon.png"),
+        ("asr", false) => include_bytes!("../icons/tray/asr.png"),
+        ("asr", true) => include_bytes!("../icons/tray/asr-soon.png"),
+        ("maghrib", false) => include_bytes!("../icons/tray/maghrib.png"),
+        ("maghrib", true) => include_bytes!("../icons/tray/maghrib-soon.png"),
+        ("isha", false) => include_bytes!("../icons/tray/isha.png"),
+        ("isha", true) => include_bytes!("../icons/tray/isha-soon.png"),
+        _ => return None,
+    };
+    tauri::image::Image::from_bytes(png).ok()
 }
 
 #[derive(Default)]
@@ -33,18 +85,22 @@ async fn preview_alert(app: AppHandle, prayer: String) {
 }
 
 #[tauri::command]
-fn set_schedule(alerts: Vec<Alert>, sched: tauri::State<Schedule>) {
+fn set_schedule(alerts: Vec<Alert>, labels: Labels, sched: tauri::State<Schedule>, items: tauri::State<TrayItems>) {
+    let _ = items.open.set_text(&labels.open);
+    let _ = items.quit.set_text(&labels.quit);
     let mut s = sched.0.lock().unwrap();
     let fired = s.fired;
     s.alerts = alerts.into_iter().filter(|a| a.at > fired).collect();
-    sched.1.notify_one();
+    s.labels = labels;
+    sched.1.notify_one(); // wakes the scheduler, which also refreshes the tray text
 }
 
 // Timing lives in Rust: WebView2 throttles JS timers in hidden windows to ~1/min.
 fn scheduler(app: AppHandle) {
     let sched = app.state::<Schedule>();
+    let (mut shown, mut shown_icon) = (None, None); // only touch the tray when something changed
     loop {
-        let show = {
+        let (show, text) = {
             let mut s = sched.0.lock().unwrap();
             let now = now_ms();
             let (due, rest): (Vec<_>, Vec<_>) =
@@ -52,15 +108,30 @@ fn scheduler(app: AppHandle) {
             s.alerts = rest;
             s.fired = due.iter().map(|a| a.at).max().unwrap_or(s.fired);
             // After sleep/hibernate, skip stale alerts and show only the latest one.
-            due.into_iter().filter(|a| now - a.at < 10 * 60_000).last()
+            (due.into_iter().filter(|a| now - a.at < 10 * 60_000).last(), next_text(&s, now))
         };
         // Lock released first: window creation hops to the main thread, which may be in set_schedule.
         if let Some(a) = show {
             show_alert(&app, &a);
         }
+        if let (Some((t, mins, prayer)), Some(tray)) = (&text, app.tray_by_id("main")) {
+            if shown.as_ref() != Some(t) {
+                let _ = tray.set_tooltip(Some(t));
+                let _ = app.state::<TrayItems>().next.set_text(t);
+                shown = Some(t.clone());
+            }
+            let icon = Some((prayer.clone(), *mins <= 5));
+            if icon != shown_icon {
+                if let Some(img) = prayer_icon(prayer, *mins <= 5) {
+                    let _ = tray.set_icon(Some(img));
+                }
+                shown_icon = icon;
+            }
+        }
         let s = sched.0.lock().unwrap();
         let next = s.alerts.iter().map(|a| a.at).min().unwrap_or(u64::MAX);
-        // Capped wait: the monotonic clock doesn't track suspend or clock changes.
+        // Capped wait: the monotonic clock doesn't track suspend or clock changes; 30 s also keeps
+        // the tray's minute countdown fresh.
         let wait = next.saturating_sub(now_ms()).min(30_000);
         drop(sched.1.wait_timeout(s, Duration::from_millis(wait)).unwrap());
     }
@@ -118,12 +189,15 @@ pub fn run() {
         .manage(Schedule::default())
         .invoke_handler(tauri::generate_handler![set_schedule, preview_alert])
         .setup(|app| {
+            // Top line shows the next prayer; disabled so it reads as a label. Texts update from the schedule.
+            let next = MenuItem::with_id(app, "next", "Mawaqiti", false, None::<&str>)?;
             let open = MenuItem::with_id(app, "open", "Open Mawaqiti", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            TrayIconBuilder::new()
+            let sep = PredefinedMenuItem::separator(app)?;
+            TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().unwrap().clone())
                 .tooltip("Mawaqiti")
-                .menu(&Menu::with_items(app, &[&open, &quit])?)
+                .menu(&Menu::with_items(app, &[&next, &sep, &open, &quit])?)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, e| match e.id.as_ref() {
                     "open" => show_main(app),
@@ -142,6 +216,7 @@ pub fn run() {
                 })
                 .build(app)?;
 
+            app.manage(TrayItems { next, open, quit });
             let handle = app.handle().clone();
             std::thread::spawn(move || scheduler(handle));
             Ok(())
@@ -154,4 +229,45 @@ pub fn run() {
                 api.prevent_exit();
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn state(alerts: Vec<Alert>) -> State {
+        let labels = Labels {
+            names: HashMap::from([("asr".into(), "Asr".into()), ("maghrib".into(), "Maghrib".into())]),
+            in_hm: "in {h}h {m}m".into(),
+            in_m: "in {m} min".into(),
+            ..Default::default()
+        };
+        State { alerts, fired: 0, labels }
+    }
+    const MIN: u64 = 60_000;
+
+    #[test]
+    fn next_text_picks_the_next_on_time_alert_and_rounds_up() {
+        let s = state(vec![
+            Alert { at: 200 * MIN, prayer: "maghrib".into(), soon: false },
+            Alert { at: 83 * MIN, prayer: "asr".into(), soon: true }, // 5-min warnings are skipped
+            Alert { at: 88 * MIN, prayer: "asr".into(), soon: false },
+        ]);
+        let text = |now| next_text(&s, now).map(|(t, _, _)| t);
+        assert_eq!(text(0).as_deref(), Some("Asr · in 1h 28m"));
+        assert_eq!(text(88 * MIN - 30_000).as_deref(), Some("Asr · in 1 min")); // 30 s left shows 1 min
+        assert_eq!(text(88 * MIN).as_deref(), Some("Maghrib · in 1h 52m"));
+        assert_eq!(next_text(&state(vec![]), 0), None);
+    }
+
+    #[test]
+    fn every_prayer_has_a_tray_icon_with_and_without_the_dot() {
+        for p in ["fajr", "dhuhr", "asr", "maghrib", "isha"] {
+            for soon in [false, true] {
+                let img = prayer_icon(p, soon).unwrap_or_else(|| panic!("{p} soon={soon}"));
+                assert_eq!((img.width(), img.height()), (32, 32));
+            }
+        }
+        assert!(prayer_icon("sunrise", false).is_none()); // never the next prayer
+    }
 }
