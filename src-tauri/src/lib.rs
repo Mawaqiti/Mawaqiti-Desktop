@@ -3,9 +3,7 @@ use std::sync::{Condvar, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::utils::config::WindowEffectsConfig;
-use tauri::window::Effect;
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
 #[derive(Deserialize, Serialize, Clone)]
 struct Alert {
@@ -25,6 +23,13 @@ struct Schedule(Mutex<State>, Condvar);
 
 fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64
+}
+
+/// Shows the real popup for `prayer` (as a 5-minute warning) so users can see what reminders look like.
+/// Async: building a window inside a sync command (main thread) deadlocks on Windows.
+#[tauri::command]
+async fn preview_alert(app: AppHandle, prayer: String) {
+    show_alert(&app, &Alert { at: now_ms() + 5 * 60_000, prayer, soon: true });
 }
 
 #[tauri::command]
@@ -65,7 +70,7 @@ fn show_alert(app: &AppHandle, a: &Alert) {
     if let Some(w) = app.get_webview_window("alert") {
         let _ = w.destroy();
     }
-    let (w, h, margin) = (380.0, 112.0, 12.0);
+    let (w, h, margin) = (360.0, 84.0, 12.0);
     let (mut x, mut y) = (0.0, 0.0);
     if let Ok(Some(m)) = app.primary_monitor() {
         let (wa, scale) = (m.work_area(), m.scale_factor());
@@ -79,9 +84,10 @@ fn show_alert(app: &AppHandle, a: &Alert) {
         .inner_size(w, h)
         .position(x, y)
         .decorations(false)
+        // Starts fully invisible; the page enables glass + shadow once its content is drawn,
+        // so no empty box flashes up while WebView2 loads.
         .transparent(true)
-        .shadow(true) // also gives the Windows 11 rounded corners
-        .effects(WindowEffectsConfig { effects: vec![Effect::Acrylic], ..Default::default() })
+        .shadow(false)
         .resizable(false)
         .always_on_top(true)
         .skip_taskbar(true)
@@ -96,6 +102,13 @@ fn show_main(app: &AppHandle) {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
+        return;
+    }
+    // Closing destroys the window so WebView2 (~130 MB) exits; rebuild it from the config on demand.
+    if let Some(cfg) = app.config().app.windows.iter().find(|w| w.label == "main") {
+        if let Ok(w) = WebviewWindowBuilder::from_config(app, cfg).and_then(|b| b.build()) {
+            let _ = w.set_focus();
+        }
     }
 }
 
@@ -103,7 +116,7 @@ fn show_main(app: &AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         .manage(Schedule::default())
-        .invoke_handler(tauri::generate_handler![set_schedule])
+        .invoke_handler(tauri::generate_handler![set_schedule, preview_alert])
         .setup(|app| {
             let open = MenuItem::with_id(app, "open", "Open Mawaqiti", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
@@ -133,15 +146,12 @@ pub fn run() {
             std::thread::spawn(move || scheduler(handle));
             Ok(())
         })
-        .on_window_event(|w, e| {
-            // Closing the main window hides it to the tray; reminders keep running.
-            if let WindowEvent::CloseRequested { api, .. } = e {
-                if w.label() == "main" {
-                    api.prevent_close();
-                    let _ = w.hide();
-                }
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_, event| {
+            // Closing the last window keeps the app in the tray (reminders keep running); only Quit exits.
+            if let RunEvent::ExitRequested { api, code: None, .. } = event {
+                api.prevent_exit();
             }
-        })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        });
 }

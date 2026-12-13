@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { getCurrentWindow } from "@tauri-apps/api/window";
+  import { Effect, getCurrentWindow } from "@tauri-apps/api/window";
+  import { onMount } from "svelte";
   import { X } from "@lucide/svelte";
   import type { Alert } from "$lib/prayer";
   import { DICT, fmt, i18n } from "$lib/i18n.svelte";
@@ -12,36 +13,54 @@
   const Icon = ICONS[a.prayer];
   const t = DICT[i18n.lang];
   const prayerAt = new Date(a.soon ? a.at + 5 * 60_000 : a.at); // "soon" alerts fire 5 min early
-  const close = () => getCurrentWindow().close().catch(() => {});
-  setTimeout(close, ms);
+  const win = getCurrentWindow();
+  const close = () => win.close().catch(() => {});
+
+  // The window is created invisible. Once this content is painted, switch on the glass and shadow together
+  // and fade the content in place. Sliding inside an already-visible window looks clipped.
+  let ready = $state(false);
+  document.documentElement.style.background = "transparent"; // no bare tint before the blur exists
+  onMount(() => {
+    requestAnimationFrame(async () => {
+      await Promise.all([win.setEffects({ effects: [Effect.Acrylic] }), win.setShadow(true)]).catch(() => {});
+      document.documentElement.style.background = "";
+      ready = true;
+      setTimeout(close, ms);
+    });
+  });
 </script>
 
 <button
   onclick={close}
   aria-label={t.dismiss}
-  class="group relative flex h-screen w-screen animate-enter items-center gap-4 overflow-hidden px-5 text-start text-fg motion-reduce:animate-none"
+  class="group relative flex h-screen w-screen items-center gap-3.5 overflow-hidden ps-4 pe-5 text-start text-fg transition-opacity duration-150 motion-reduce:transition-none {ready ? 'opacity-100' : 'opacity-0'}"
 >
-  <span aria-hidden="true" class="absolute top-1/2 -start-12 size-36 -translate-y-1/2 rounded-full opacity-35 blur-2xl" style:background={tone}></span>
-
-  <span class="glass relative grid size-13 shrink-0 place-items-center rounded-2xl" style:color={tone}>
-    <Icon class="size-6" />
+  <span
+    class="grid size-11 shrink-0 place-items-center rounded-xl"
+    style:color={tone}
+    style:background="color-mix(in srgb, {tone} 15%, transparent)"
+  >
+    <Icon class="size-5" />
   </span>
 
-  <span class="relative grid min-w-0 flex-1 gap-0.5">
-    <span class="text-[11px] font-semibold tracking-[0.2em] uppercase" style:color={tone}>
+  <span class="min-w-0 flex-1">
+    <span class="flex items-baseline justify-between gap-3">
+      <strong class="truncate font-display text-[17px] font-semibold">{t.prayers[a.prayer]}</strong>
+      <span class="shrink-0 font-display text-[15px] font-semibold tabular-nums">{fmt(prayerAt)}</span>
+    </span>
+    <span class="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted">
+      <span class="size-1.5 rounded-full" style:background={tone}></span>
       {a.soon ? t.inFive : t.itsTime}
     </span>
-    <strong class="font-display text-xl leading-tight font-semibold">{t.prayers[a.prayer]}</strong>
-    <span class="text-sm text-muted">{fmt(prayerAt)}</span>
   </span>
 
-  <X class="relative mb-auto mt-4 size-4 shrink-0 text-muted transition group-hover:text-fg" />
+  <X class="absolute end-2.5 top-2.5 size-3.5 text-muted opacity-0 transition group-hover:opacity-100" />
 
   <!-- Time left before auto-dismiss -->
   <span
     aria-hidden="true"
-    class="absolute bottom-0 start-0 h-[3px] w-full origin-left motion-reduce:hidden rtl:origin-right"
+    class="absolute inset-x-0 bottom-0 h-[2px] origin-left opacity-70 motion-reduce:hidden rtl:origin-right"
     style:background={tone}
-    style:animation="drain {ms}ms linear forwards"
+    style:animation={ready ? `drain ${ms}ms linear forwards` : "none"}
   ></span>
 </button>

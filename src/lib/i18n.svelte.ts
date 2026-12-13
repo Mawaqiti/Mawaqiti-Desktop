@@ -66,6 +66,7 @@ const en = {
   hanafi: "Hanafi",
   previewTitle: "Today with these settings",
   previewFoot: "Reminders come 5 minutes before each prayer, and at the time.",
+  testReminder: "Show a test reminder",
 
   // City search
   searchCity: "Search for your city…",
@@ -75,7 +76,7 @@ const en = {
 
   // Alert
   inFive: "In 5 minutes",
-  itsTime: "It's time",
+  itsTime: "It's time to pray",
   dismiss: "Dismiss reminder",
 };
 
@@ -140,6 +141,7 @@ const ar: typeof en = {
   hanafi: "الحنفي",
   previewTitle: "اليوم بهذه الإعدادات",
   previewFoot: "يصلك تنبيه قبل كل صلاة بخمس دقائق، وعند دخول وقتها.",
+  testReminder: "عرض تنبيه تجريبي",
 
   searchCity: "ابحث عن مدينتك…",
   cities: "المدن",
@@ -147,7 +149,7 @@ const ar: typeof en = {
   searchFailed: "فشل البحث. تحقّق من اتصالك.",
 
   inFive: "بعد 5 دقائق",
-  itsTime: "حان الآن",
+  itsTime: "حان وقت الصلاة",
   dismiss: "إغلاق التنبيه",
 };
 

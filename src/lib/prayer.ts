@@ -116,10 +116,12 @@ export interface Alert {
   soon: boolean;
 }
 
-/** Today's and tomorrow's alerts (5 min before + on time), for Rust to fire. */
-export function alertSchedule(s: Settings, now: Date): Alert[] {
+/** Alerts (5 min before + on time) for Rust to fire. A year ahead, because the window (which computes them)
+ * is destroyed while in the tray to free memory.
+ * shortcut: if the app runs a full year without the window being opened, alerts stop; recompute in Rust if that matters. */
+export function alertSchedule(s: Settings, now: Date, days = 366): Alert[] {
   const out: Alert[] = [];
-  for (let d = 0; d < 2; d++) {
+  for (let d = 0; d < days; d++) {
     const date = new Date(now);
     date.setDate(now.getDate() + d);
     const t = timesFor(s, date);

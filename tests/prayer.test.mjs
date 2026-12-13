@@ -8,7 +8,7 @@ const mecca = { city: "Makkah", lat: 21.4225, lng: 39.8262, method: "UmmAlQura",
 
 test("alerts are future-only, 5 min apart pairs, no sunrise", () => {
   const now = new Date();
-  const alerts = alertSchedule(mecca, now);
+  const alerts = alertSchedule(mecca, now, 2);
   assert.ok(alerts.length >= 10 && alerts.length <= 20);
   assert.ok(alerts.every((a) => a.at > now.getTime()));
   assert.ok(!alerts.some((a) => a.prayer === "sunrise"));
@@ -33,4 +33,12 @@ test("recommended method follows the country, with a safe default", () => {
   assert.equal(recommendedMethod("SA"), "UmmAlQura");
   assert.equal(recommendedMethod("FR"), "MuslimWorldLeague");
   assert.equal(recommendedMethod(undefined), "MuslimWorldLeague");
+});
+
+test("a full year of alerts is computed fast enough to run on every window load", () => {
+  const start = performance.now();
+  const alerts = alertSchedule({ ...mecca, method: "Mawaqiti", lat: 31.95, lng: 34.89 }, new Date());
+  const ms = performance.now() - start;
+  assert.ok(alerts.length > 3600, `only ${alerts.length} alerts`);
+  assert.ok(ms < 500, `took ${ms.toFixed(0)} ms`);
 });

@@ -28,12 +28,8 @@
   --color-panel: var(--panel);
   --font-sans: "Thmanyah Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-display: "Thmanyah Sans", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --animate-enter: enter 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-pop: pop 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  @keyframes enter {
-    from { transform: translateX(28px); opacity: 0; }
-  }
   @keyframes pop {
     from { transform: scale(0.96) translateY(6px); opacity: 0; }
   }

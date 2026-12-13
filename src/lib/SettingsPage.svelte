@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Check, ChevronDown, MapPin } from "@lucide/svelte";
   import { fly } from "svelte/transition";
-  import { METHODS, PRAYERS, recommendedMethod, timesFor, type Method, type Settings } from "$lib/prayer";
+  import { invoke } from "@tauri-apps/api/core";
+  import { Bell, Check, ChevronDown, MapPin } from "@lucide/svelte";
+  import { METHODS, PRAYERS, nextPrayer, recommendedMethod, timesFor, type Method, type Settings } from "$lib/prayer";
   import { DICT, countryName as regionName, fmt, i18n, setLang } from "$lib/i18n.svelte";
   import { ACCENTS, LANGUAGES, applyAccent, loadPrefs, savePrefs, type Accent } from "$lib/prefs";
   import { ICONS, enter } from "$lib/ui";
@@ -188,6 +189,13 @@
         {/each}
       </ul>
       <p class="mt-3 px-1 text-xs text-muted">{t.previewFoot}</p>
+      <button
+        type="button"
+        onclick={() => invoke("preview_alert", { prayer: nextPrayer(settings, new Date()).prayer })}
+        class="glass mt-3 inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition hover:brightness-110 {focus}"
+      >
+        <Bell class="size-4 text-accent" />{t.testReminder}
+      </button>
     </aside>
   </div>
 </main>
