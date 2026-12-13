@@ -1,6 +1,10 @@
-import { CalculationMethod, Coordinates, PrayerTimes } from "adhan";
+import { CalculationMethod, CalculationParameters, Coordinates, PrayerTimes, Rounding } from "adhan";
+import townsData from "./data/towns.json" with { type: "json" };
 
-export type Method = Exclude<keyof typeof CalculationMethod, "Other">;
+interface Town { ar: string; en: string; lat: number; lng: number; sameAs?: string }
+const TOWNS: Town[] = townsData.cities;
+
+export type Method = Exclude<keyof typeof CalculationMethod, "Other"> | "Mawaqiti";
 
 export interface Settings {
   city: string;
@@ -24,6 +28,7 @@ export const METHODS: Record<Method, string> = {
   Singapore: "Singapore",
   Tehran: "Tehran",
   Turkey: "Diyanet (Turkey)",
+  Mawaqiti: "Mawaqiti Calendar (Arab towns)",
 };
 
 // shortcut: coarse country -> method defaults from common local practice; users can override in Settings.
@@ -34,6 +39,7 @@ const BY_COUNTRY: Record<string, Method> = {
   PK: "Karachi", IN: "Karachi", BD: "Karachi", AF: "Karachi",
   US: "NorthAmerica", CA: "NorthAmerica",
   GB: "MoonsightingCommittee", IE: "MoonsightingCommittee",
+  IL: "Mawaqiti",
   TR: "Turkey", IR: "Tehran",
   SG: "Singapore", MY: "Singapore", ID: "Singapore", BN: "Singapore",
 };
@@ -51,12 +57,63 @@ export const LABELS: Record<Prayer, string> = {
 };
 
 const KEY = "settings";
-export const loadSettings = (): Settings | null => JSON.parse(localStorage.getItem(KEY) ?? "null");
+export function loadSettings(): Settings | null {
+  const s: Settings | null = JSON.parse(localStorage.getItem(KEY) ?? "null");
+  // A method saved by an older version (e.g. a renamed one) would crash the calculation.
+  if (s && !(s.method in METHODS)) s.method = recommendedMethod(s.country);
+  return s;
+}
 export const saveSettings = (s: Settings) => localStorage.setItem(KEY, JSON.stringify(s));
 
 export const fmt = (d: Date) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
+// Mawaqiti Calendar: the local calendar many Arab towns follow. One base timetable on the Lod meridian,
+// shifted by a whole number of minutes per town. Fitted to the calendar's Lod times on 12 dates plus a full day in
+// Jerusalem (tests/mawaqiti-calendar.test.mjs): every prayer within 1 min, Dhuhr exact, that Jerusalem day exact.
+const MAWAQITI = {
+  lat: 31.951,
+  lng: 34.888,
+  fajrAngle: 17.375,
+  ishaAngle: 17.75,
+  // Minutes added to each computed time (the calendar's safety margins).
+  adjust: { fajr: -2.86, sunrise: -2.56, dhuhr: 0.16, asr: 0.74, maghrib: 7.14, isha: 1.58 } as Record<Prayer, number>,
+  // How far (in days) the calendar's table runs ahead of the computed times, per prayer.
+  dayShift: { fajr: 0.75, sunrise: 0.25, dhuhr: 0, asr: 0, maghrib: 0.75, isha: 0.5 } as Record<Prayer, number>,
+  meridian: 34.85, // where the base timetable's noon falls
+};
+const DAY_MS = 86_400_000;
+
+/** Whole-minute shift of a longitude from the Lod base: 4 min per degree. */
+export const mawaqitiOffset = (lng: number) => Math.round((MAWAQITI.meridian - lng) * 4) || 0;
+
+/** Shift for a place: a listed town within 5 km uses its own (or its `sameAs` town's) position, else the longitude. */
+export function mawaqitiShift(lat: number, lng: number): number {
+  const km = (t: Town) => Math.hypot((t.lat - lat) * 110.6, (t.lng - lng) * 111.3 * Math.cos((lat * Math.PI) / 180));
+  const near = TOWNS.reduce((a, t) => (km(t) < km(a) ? t : a));
+  if (km(near) > 5) return mawaqitiOffset(lng);
+  const ref = near.sameAs ? TOWNS.find((t) => t.en === near.sameAs)! : near;
+  return mawaqitiOffset(ref.lng);
+}
+
+function mawaqitiTimes(s: Settings, date: Date): Record<Prayer, Date> {
+  const params = new CalculationParameters("Other", MAWAQITI.fajrAngle, MAWAQITI.ishaAngle);
+  params.madhab = s.madhab;
+  params.rounding = Rounding.None;
+  const at = (d: Date) => new PrayerTimes(new Coordinates(MAWAQITI.lat, MAWAQITI.lng), d, params);
+  const next = new Date(date);
+  next.setDate(date.getDate() + 1);
+  const [a, b] = [at(date), at(next)];
+  const shift = mawaqitiShift(s.lat, s.lng);
+  // Blend today's time toward tomorrow's by the calendar's day shift.
+  const time = (p: Prayer) => {
+    const ms = a[p].getTime() + (b[p].getTime() - DAY_MS - a[p].getTime()) * MAWAQITI.dayShift[p];
+    return new Date(Math.round(ms / 60_000 + MAWAQITI.adjust[p] + shift) * 60_000);
+  };
+  return Object.fromEntries(PRAYERS.map((p) => [p, time(p)])) as Record<Prayer, Date>;
+}
+
 export function timesFor(s: Settings, date: Date): Record<Prayer, Date> {
+  if (s.method === "Mawaqiti") return mawaqitiTimes(s, date);
   const params = CalculationMethod[s.method]();
   params.madhab = s.madhab;
   const t = new PrayerTimes(new Coordinates(s.lat, s.lng), date, params);
