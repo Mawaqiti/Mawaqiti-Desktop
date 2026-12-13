@@ -11,7 +11,7 @@ export const ACCENTS = {
 } as const;
 export type Accent = keyof typeof ACCENTS;
 
-export const LANGUAGES = { en: "English" } as const;
+export const LANGUAGES = { en: "English", ar: "العربية" } as const;
 export type Language = keyof typeof LANGUAGES;
 
 export interface Prefs {

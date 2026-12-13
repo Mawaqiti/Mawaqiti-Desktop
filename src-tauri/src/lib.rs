@@ -11,7 +11,6 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 struct Alert {
     at: u64, // unix ms
     prayer: String,
-    time: String,
     soon: bool,
 }
 

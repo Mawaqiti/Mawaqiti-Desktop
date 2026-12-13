@@ -15,21 +15,11 @@ export interface Settings {
   madhab: "shafi" | "hanafi";
 }
 
-export const METHODS: Record<Method, string> = {
-  MuslimWorldLeague: "Muslim World League",
-  Egyptian: "Egyptian General Authority",
-  Karachi: "University of Karachi",
-  UmmAlQura: "Umm al-Qura, Makkah",
-  Dubai: "Dubai",
-  MoonsightingCommittee: "Moonsighting Committee",
-  NorthAmerica: "ISNA (North America)",
-  Kuwait: "Kuwait",
-  Qatar: "Qatar",
-  Singapore: "Singapore",
-  Tehran: "Tehran",
-  Turkey: "Diyanet (Turkey)",
-  Mawaqiti: "Mawaqiti Calendar (Arab towns)",
-};
+// Display names are in i18n.svelte.ts.
+export const METHODS: Method[] = [
+  "MuslimWorldLeague", "Egyptian", "Karachi", "UmmAlQura", "Dubai", "MoonsightingCommittee",
+  "NorthAmerica", "Kuwait", "Qatar", "Singapore", "Tehran", "Turkey", "Mawaqiti",
+];
 
 // shortcut: coarse country -> method defaults from common local practice; users can override in Settings.
 const BY_COUNTRY: Record<string, Method> = {
@@ -47,25 +37,15 @@ export const recommendedMethod = (country?: string): Method => BY_COUNTRY[countr
 
 export const PRAYERS = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"] as const;
 export type Prayer = (typeof PRAYERS)[number];
-export const LABELS: Record<Prayer, string> = {
-  fajr: "Fajr",
-  sunrise: "Sunrise",
-  dhuhr: "Dhuhr",
-  asr: "Asr",
-  maghrib: "Maghrib",
-  isha: "Isha",
-};
 
 const KEY = "settings";
 export function loadSettings(): Settings | null {
   const s: Settings | null = JSON.parse(localStorage.getItem(KEY) ?? "null");
   // A method saved by an older version (e.g. a renamed one) would crash the calculation.
-  if (s && !(s.method in METHODS)) s.method = recommendedMethod(s.country);
+  if (s && !METHODS.includes(s.method)) s.method = recommendedMethod(s.country);
   return s;
 }
 export const saveSettings = (s: Settings) => localStorage.setItem(KEY, JSON.stringify(s));
-
-export const fmt = (d: Date) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 // Mawaqiti Calendar: the local calendar many Arab towns follow. One base timetable on the Lod meridian,
 // shifted by a whole number of minutes per town. Fitted to the calendar's Lod times on 12 dates plus a full day in
@@ -133,7 +113,6 @@ export function nextPrayer(s: Settings, now: Date): { prayer: Prayer; at: Date }
 export interface Alert {
   at: number;
   prayer: Prayer;
-  time: string;
   soon: boolean;
 }
 
@@ -147,8 +126,7 @@ export function alertSchedule(s: Settings, now: Date): Alert[] {
     for (const p of PRAYERS) {
       if (p === "sunrise") continue;
       const at = t[p].getTime();
-      const base = { prayer: p, time: fmt(t[p]) };
-      out.push({ ...base, at: at - 5 * 60_000, soon: true }, { ...base, at, soon: false });
+      out.push({ prayer: p, at: at - 5 * 60_000, soon: true }, { prayer: p, at, soon: false });
     }
   }
   return out.filter((a) => a.at > now.getTime());

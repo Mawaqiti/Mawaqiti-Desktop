@@ -1,5 +1,21 @@
 @import "tailwindcss";
 
+/* Arabic face for all Arabic text; Latin text and digits keep Segoe UI. Normal text uses Regular, medium and up use Bold. */
+@font-face {
+  font-family: "Thmanyah Sans";
+  src: url("/fonts/ThmanyahSans-Regular.otf") format("opentype");
+  font-weight: 100 400;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: "Thmanyah Sans";
+  src: url("/fonts/ThmanyahSans-Bold.otf") format("opentype");
+  font-weight: 500 900;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
 /* Semantic tokens: switch with the Windows theme, used as `text-fg`, `bg-surface`, `text-accent`... */
 @theme inline {
   --color-fg: var(--fg);
@@ -10,8 +26,8 @@
   --color-surface: var(--surface);
   --color-edge: var(--edge);
   --color-panel: var(--panel);
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Thmanyah Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Thmanyah Sans", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   --animate-enter: enter 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-pop: pop 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
 
@@ -99,4 +115,9 @@ body {
 /* Outside @theme: used from inline styles, so Tailwind can't see it to keep it. */
 @keyframes drain {
   to { transform: scaleX(0); }
+}
+
+/* Letter-spacing breaks the joined shapes of Arabic script. */
+[dir="rtl"] * {
+  letter-spacing: 0 !important;
 }

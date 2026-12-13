@@ -11,6 +11,7 @@
 
 <script lang="ts">
   import { LoaderCircle, MapPin, Search } from "@lucide/svelte";
+  import { DICT, i18n } from "$lib/i18n.svelte";
 
   let {
     onpick,
@@ -19,6 +20,7 @@
     large = false,
   }: { onpick: (p: Place) => void; oncancel?: () => void; autofocus?: boolean; large?: boolean } = $props();
 
+  const t = $derived(DICT[i18n.lang]);
   let input: HTMLInputElement;
   let query = $state("");
   let results = $state<Place[]>([]);
@@ -43,7 +45,7 @@
     timer = setTimeout(async () => {
       const id = ++seq;
       try {
-        const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=6&name=${encodeURIComponent(q)}`);
+        const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=6&language=${i18n.lang}&name=${encodeURIComponent(q)}`);
         const list: Place[] = (await r.json()).results ?? [];
         if (id !== seq) return; // a newer search is in flight
         results = list;
@@ -82,26 +84,26 @@
 </script>
 
 <div class="relative">
-  <Search class="pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted {large ? 'left-5 size-5' : 'left-3.5 size-4'}" />
+  <Search class="pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted {large ? 'start-5 size-5' : 'start-3.5 size-4'}" />
   <input
     bind:this={input}
     bind:value={query}
     oninput={search}
     {onkeydown}
     role="combobox"
-    aria-label="Search for your city"
+    aria-label={t.searchCity}
     aria-expanded={open}
     aria-controls="city-results"
     aria-autocomplete="list"
     aria-activedescendant={results.length ? `city-${active}` : undefined}
     autocomplete="off"
     spellcheck="false"
-    placeholder="Search for your city…"
+    placeholder={t.searchCity}
     class="glass w-full text-fg outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent/60
-      {large ? 'rounded-2xl py-4 pr-12 pl-13 text-lg' : 'rounded-xl py-2.5 pr-10 pl-10 text-[14px]'}"
+      {large ? 'rounded-2xl py-4 ps-13 pe-12 text-lg' : 'rounded-xl py-2.5 ps-10 pe-10 text-[14px]'}"
   />
   {#if status === "loading"}
-    <LoaderCircle class="absolute top-1/2 -translate-y-1/2 animate-spin text-muted {large ? 'right-5 size-5' : 'right-3.5 size-4'}" />
+    <LoaderCircle class="absolute top-1/2 -translate-y-1/2 animate-spin text-muted {large ? 'end-5 size-5' : 'end-3.5 size-4'}" />
   {/if}
 
   {#if open}
@@ -109,7 +111,7 @@
       class="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-2xl bg-panel p-1.5 shadow-[inset_0_0_0_1px_var(--edge),0_24px_60px_-20px_rgb(0_0_0/0.6)] backdrop-blur-2xl animate-pop"
     >
       {#if results.length}
-        <ul id="city-results" role="listbox" aria-label="Cities">
+        <ul id="city-results" role="listbox" aria-label={t.cities}>
           {#each results as r, i}
             <!-- svelte-ignore a11y_click_events_have_key_events (keyboard handled on the input) -->
             <li
@@ -130,7 +132,7 @@
         </ul>
       {:else}
         <p class="px-3 py-2.5 text-sm text-muted">
-          {status === "empty" ? "No city found. Try another spelling." : "Search failed. Check your connection."}
+          {status === "empty" ? t.noCity : t.searchFailed}
         </p>
       {/if}
     </div>

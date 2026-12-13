@@ -3,7 +3,8 @@
   let { value }: { value: string } = $props();
 </script>
 
-<span class="inline-flex leading-none">
+<!-- Always left-to-right: hh:mm:ss must not flip in Arabic. -->
+<span class="inline-flex leading-none" dir="ltr">
   <span class="sr-only">{value}</span>
   {#each value.split("") as ch, i (i)}
     {#if ch >= "0" && ch <= "9"}

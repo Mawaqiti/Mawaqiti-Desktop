@@ -3,7 +3,8 @@
   import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
   import { ArrowLeft, MapPin, Maximize2, Minimize2, Minus, Settings2, X } from "@lucide/svelte";
   import { onMount } from "svelte";
-  import { LABELS, PRAYERS, alertSchedule, fmt, loadSettings, nextPrayer, recommendedMethod, saveSettings, timesFor, type Settings } from "$lib/prayer";
+  import { PRAYERS, alertSchedule, loadSettings, nextPrayer, recommendedMethod, saveSettings, timesFor, type Settings } from "$lib/prayer";
+  import { DICT, fmt, fmtDay, fmtHijri, i18n } from "$lib/i18n.svelte";
   import { ICONS, enter, spotlight } from "$lib/ui";
   import Rolling from "$lib/Rolling.svelte";
   import SettingsPage from "$lib/SettingsPage.svelte";
@@ -24,10 +25,9 @@
   const times = $derived(settings ? timesFor(settings, new Date(day)) : null);
   const next = $derived(settings ? nextPrayer(settings, now) : null);
   const left = $derived(next ? next.at.getTime() - now.getTime() : 0);
-  const gregorian = $derived(new Date(day).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }));
-  const hijri = $derived(
-    new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(day)),
-  );
+  const t = $derived(DICT[i18n.lang]);
+  const gregorian = $derived(fmtDay(new Date(day)));
+  const hijri = $derived(fmtHijri(new Date(day)));
 
   // Timeline spans Fajr→Isha.
   const pct = (d: Date) =>
@@ -50,7 +50,7 @@
   };
   const inWords = (ms: number) => {
     const m = Math.ceil(ms / 60_000);
-    return m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)}h ${m % 60}m`;
+    return t.inTime(Math.floor(m / 60), m % 60);
   };
 
   const win = getCurrentWindow();
@@ -84,9 +84,9 @@
 
 <div class="flex h-screen flex-col overflow-hidden">
   <!-- Custom title bar: the whole strip drags the window; icons let clicks through to it. -->
-  <header data-tauri-drag-region class="flex h-11 shrink-0 items-center gap-1.5 pr-1.5 pl-2">
+  <header data-tauri-drag-region class="flex h-11 shrink-0 items-center gap-1.5 ps-2 pe-1.5">
     {#if view === "settings"}
-      <button class={tb} onclick={() => (view = "home")} aria-label="Back" title="Back (Esc)"><ArrowLeft class="size-4" /></button>
+      <button class={tb} onclick={() => (view = "home")} aria-label={t.back} title={t.back}><ArrowLeft class="size-4 rtl:-scale-x-100" /></button>
     {:else}
       <span class="pointer-events-none grid size-8 place-items-center">
         <svg class="size-4 text-accent" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -94,16 +94,16 @@
         </svg>
       </span>
     {/if}
-    <span class="pointer-events-none text-[13px] font-semibold tracking-wide">Mawaqiti</span>
-    <div class="ml-auto flex items-center gap-1">
-      <button class={tb} onclick={toggleSize} aria-label={wide ? "Compact view" : "Expanded view"} title={wide ? "Compact view" : "Expanded view"}>
+    <span class="pointer-events-none font-display text-[13px] font-semibold tracking-wide">{t.app}</span>
+    <div class="ms-auto flex items-center gap-1">
+      <button class={tb} onclick={toggleSize} aria-label={wide ? t.compact : t.expanded} title={wide ? t.compact : t.expanded}>
         {#if wide}<Minimize2 class="size-4" />{:else}<Maximize2 class="size-4" />{/if}
       </button>
       {#if settings && view === "home"}
-        <button class={tb} onclick={() => (view = "settings")} aria-label="Settings" title="Settings"><Settings2 class="size-4" /></button>
+        <button class={tb} onclick={() => (view = "settings")} aria-label={t.settings} title={t.settings}><Settings2 class="size-4" /></button>
       {/if}
-      <button class={tb} onclick={() => win.minimize()} aria-label="Minimize" title="Minimize"><Minus class="size-4" /></button>
-      <button class="{tb} hover:bg-red-500/90 hover:text-white" onclick={() => win.close()} aria-label="Close to tray" title="Close to tray">
+      <button class={tb} onclick={() => win.minimize()} aria-label={t.minimize} title={t.minimize}><Minus class="size-4" /></button>
+      <button class="{tb} hover:bg-red-500/90 hover:text-white" onclick={() => win.close()} aria-label={t.closeToTray} title={t.closeToTray}>
         <X class="size-4" />
       </button>
     </div>
@@ -116,14 +116,14 @@
     <main in:fly={enter} class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3 md:grid md:grid-cols-[1.2fr_1fr] md:gap-5 md:overflow-visible md:px-5 md:pb-5">
       <!-- Hero -->
       <section class="glass relative flex shrink-0 flex-col overflow-hidden rounded-3xl p-5 md:p-9">
-        <div aria-hidden="true" class="pointer-events-none absolute -top-32 -right-24 size-80 rounded-full bg-accent/20 blur-3xl"></div>
-        <NextIcon aria-hidden="true" class="pointer-events-none absolute -right-6 -bottom-6 size-44 text-accent/[0.07] md:size-72" strokeWidth={1} />
+        <div aria-hidden="true" class="pointer-events-none absolute -top-32 -end-24 size-80 rounded-full bg-accent/20 blur-3xl"></div>
+        <NextIcon aria-hidden="true" class="pointer-events-none absolute -end-6 -bottom-6 size-44 text-accent/[0.07] md:size-72" strokeWidth={1} />
 
         <div class="relative flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted">
           <button
             onclick={() => (view = "settings")}
             class="glass inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium text-fg transition hover:brightness-110"
-            title="Change location"
+            title={t.changeLocation}
           >
             <MapPin class="size-3.5 text-accent" />{settings.city}
           </button>
@@ -132,10 +132,10 @@
         </div>
 
         <div class="relative mt-6 md:mt-auto md:pt-10">
-          <p class="text-xs font-semibold tracking-[0.22em] text-accent uppercase">Next prayer</p>
-          <h1 class="mt-1 font-display text-5xl font-semibold tracking-tight md:text-7xl">{LABELS[next.prayer]}</h1>
+          <p class="text-xs font-semibold tracking-[0.22em] text-accent uppercase">{t.nextPrayer}</p>
+          <h1 class="mt-1 font-display text-5xl font-semibold tracking-tight md:text-7xl">{t.prayers[next.prayer]}</h1>
           <p class="mt-2 text-muted">
-            at <span class="font-medium text-fg">{fmt(next.at)}</span>{#if next.at.toDateString() !== day}&nbsp;· tomorrow{/if}
+            {t.at} <span class="font-medium text-fg">{fmt(next.at)}</span>{#if next.at.toDateString() !== day}&nbsp;· {t.tomorrow}{/if}
           </p>
           <div class="mt-5 font-display text-[3.25rem] font-semibold tracking-tight tabular-nums md:mt-7 md:text-[6rem]">
             <Rolling value={hms(left)} />
@@ -147,14 +147,14 @@
           <div class="relative mt-10 h-12" aria-hidden="true">
             <div class="absolute inset-x-0 top-[5px] h-[3px] rounded-full bg-surface"></div>
             <div
-              class="absolute top-[5px] left-0 h-[3px] rounded-full bg-accent shadow-[0_0_12px_var(--accent)]"
+              class="absolute top-[5px] start-0 h-[3px] rounded-full bg-accent shadow-[0_0_12px_var(--accent)]"
               style:width="{pct(now)}%"
             ></div>
             {#each PRAYERS.filter((p) => p !== "sunrise") as p}
               {@const done = times[p] <= now}
-              <div class="absolute top-0 flex -translate-x-1/2 flex-col items-center" style:left="{pct(times[p])}%">
+              <div class="absolute top-0 flex -translate-x-1/2 flex-col items-center rtl:translate-x-1/2" style:inset-inline-start="{pct(times[p])}%">
                 <span class="size-[13px] rounded-full ring-[3px] ring-[var(--tint)] {done ? 'bg-accent' : 'bg-muted/40'}"></span>
-                <span class="mt-2 text-[11px] font-medium {p === next.prayer ? 'text-accent' : 'text-muted'}">{LABELS[p]}</span>
+                <span class="mt-2 text-[11px] font-medium {p === next.prayer ? 'text-accent' : 'text-muted'}">{t.prayers[p]}</span>
               </div>
             {/each}
           </div>
@@ -176,9 +176,9 @@
               <Icon class="size-5" />
             </span>
             <span class="min-w-0 flex-1">
-              <span class="block font-semibold {passed || p === 'sunrise' ? 'text-muted' : ''}">{LABELS[p]}</span>
+              <span class="block font-display font-semibold {passed || p === 'sunrise' ? 'text-muted' : ''}">{t.prayers[p]}</span>
               <span class="block text-xs {isNext ? 'text-accent' : 'text-muted'}">
-                {#if isNext}{inWords(left)}{:else if p === "sunrise"}End of Fajr{:else if passed}Passed{:else}Upcoming{/if}
+                {#if isNext}{inWords(left)}{:else if p === "sunrise"}{t.endOfFajr}{:else if passed}{t.passed}{:else}{t.upcoming}{/if}
               </span>
             </span>
             <time class="font-display text-xl font-semibold tabular-nums md:text-2xl {passed || p === 'sunrise' ? 'text-muted' : ''}">
@@ -195,10 +195,10 @@
         <span class="glass mx-auto grid size-16 place-items-center rounded-2xl text-accent shadow-[0_12px_40px_-12px_var(--accent)]">
           <svg class="size-8" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14.5 3.2A9 9 0 1 0 20.8 15 7.2 7.2 0 0 1 14.5 3.2z" /></svg>
         </span>
-        <h1 class="mt-7 font-display text-4xl font-semibold tracking-tight md:text-5xl">Where do you pray?</h1>
-        <p class="mt-3 text-muted">Pick your city and you're set. Times are calculated right on your PC.</p>
-        <div class="mt-9 text-left"><CitySearch large autofocus onpick={start} /></div>
-        <p class="mt-5 text-xs text-muted">The calculation method is picked for your country. You can change it in Settings.</p>
+        <h1 class="mt-7 font-display text-4xl font-semibold tracking-tight md:text-5xl">{t.welcomeTitle}</h1>
+        <p class="mt-3 text-muted">{t.welcomeBody}</p>
+        <div class="mt-9 text-start"><CitySearch large autofocus onpick={start} /></div>
+        <p class="mt-5 text-xs text-muted">{t.welcomeFoot}</p>
       </div>
     </main>
   {/if}
