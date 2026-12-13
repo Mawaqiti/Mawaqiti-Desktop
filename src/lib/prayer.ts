@@ -6,6 +6,7 @@ export interface Settings {
   city: string;
   lat: number;
   lng: number;
+  country?: string; // ISO 3166 code, from the city search
   method: Method;
   madhab: "shafi" | "hanafi";
 }
@@ -24,6 +25,19 @@ export const METHODS: Record<Method, string> = {
   Tehran: "Tehran",
   Turkey: "Diyanet (Turkey)",
 };
+
+// shortcut: coarse country -> method defaults from common local practice; users can override in Settings.
+const BY_COUNTRY: Record<string, Method> = {
+  SA: "UmmAlQura", YE: "UmmAlQura",
+  AE: "Dubai", KW: "Kuwait", QA: "Qatar",
+  EG: "Egyptian", SD: "Egyptian", LY: "Egyptian", SY: "Egyptian", LB: "Egyptian", IQ: "Egyptian", JO: "Egyptian", PS: "Egyptian",
+  PK: "Karachi", IN: "Karachi", BD: "Karachi", AF: "Karachi",
+  US: "NorthAmerica", CA: "NorthAmerica",
+  GB: "MoonsightingCommittee", IE: "MoonsightingCommittee",
+  TR: "Turkey", IR: "Tehran",
+  SG: "Singapore", MY: "Singapore", ID: "Singapore", BN: "Singapore",
+};
+export const recommendedMethod = (country?: string): Method => BY_COUNTRY[country?.toUpperCase() ?? ""] ?? "MuslimWorldLeague";
 
 export const PRAYERS = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"] as const;
 export type Prayer = (typeof PRAYERS)[number];

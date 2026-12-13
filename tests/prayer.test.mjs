@@ -1,7 +1,7 @@
 // Run: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alertSchedule, nextPrayer } from "../src/lib/prayer.ts";
+import { alertSchedule, nextPrayer, recommendedMethod } from "../src/lib/prayer.ts";
 
 /** @type {import("../src/lib/prayer.ts").Settings} */
 const mecca = { city: "Makkah", lat: 21.4225, lng: 39.8262, method: "UmmAlQura", madhab: "shafi" };
@@ -26,4 +26,11 @@ test("next prayer is always in the future, never sunrise, rolls past Isha", () =
     assert.ok(n.at > now && n.prayer !== "sunrise");
     assert.ok(n.at.getTime() - now.getTime() < 24 * 3600_000);
   }
+});
+
+test("recommended method follows the country, with a safe default", () => {
+  assert.equal(recommendedMethod("eg"), "Egyptian");
+  assert.equal(recommendedMethod("SA"), "UmmAlQura");
+  assert.equal(recommendedMethod("FR"), "MuslimWorldLeague");
+  assert.equal(recommendedMethod(undefined), "MuslimWorldLeague");
 });

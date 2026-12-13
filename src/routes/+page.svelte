@@ -1,19 +1,20 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
-  import { MapPin, Maximize2, Minimize2, Minus, Settings2, X } from "@lucide/svelte";
+  import { ArrowLeft, MapPin, Maximize2, Minimize2, Minus, Settings2, X } from "@lucide/svelte";
   import { onMount } from "svelte";
-  import { LABELS, PRAYERS, alertSchedule, fmt, loadSettings, nextPrayer, saveSettings, timesFor, type Settings } from "$lib/prayer";
-  import { ICONS, spotlight } from "$lib/ui";
+  import { LABELS, PRAYERS, alertSchedule, fmt, loadSettings, nextPrayer, recommendedMethod, saveSettings, timesFor, type Settings } from "$lib/prayer";
+  import { ICONS, enter, spotlight } from "$lib/ui";
   import Rolling from "$lib/Rolling.svelte";
-  import SettingsDialog from "$lib/Settings.svelte";
+  import SettingsPage from "$lib/SettingsPage.svelte";
+  import CitySearch, { type Place } from "$lib/CitySearch.svelte";
+  import { fly } from "svelte/transition";
 
   const COMPACT = [400, 640] as const;
   const EXPANDED = [1040, 660] as const;
 
-  const saved = loadSettings();
-  let settings = $state<Settings | null>(saved);
-  let settingsOpen = $state(saved === null);
+  let settings = $state<Settings | null>(loadSettings());
+  let view = $state<"home" | "settings">("home");
   let now = $state(new Date());
   let width = $state(EXPANDED[0]);
   const wide = $derived(width >= 768); // matches Tailwind's `md:`
@@ -64,24 +65,42 @@
     saveSettings(s);
   }
 
+  // First run: one city pick sets everything up, with the method recommended for its country.
+  function start(p: Place) {
+    save({
+      city: [p.name, p.country].filter(Boolean).join(", "),
+      lat: p.latitude,
+      lng: p.longitude,
+      country: p.country_code,
+      method: recommendedMethod(p.country_code),
+      madhab: "shafi",
+    });
+  }
+
   const tb = "grid size-8 place-items-center rounded-lg text-muted transition hover:bg-surface hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none";
 </script>
 
-<svelte:window bind:innerWidth={width} />
+<svelte:window bind:innerWidth={width} onkeydown={(e) => e.key === "Escape" && view === "settings" && (view = "home")} />
 
-<div class="flex h-screen flex-col">
+<div class="flex h-screen flex-col overflow-hidden">
   <!-- Custom title bar: the whole strip drags the window; icons let clicks through to it. -->
-  <header data-tauri-drag-region class="flex h-11 shrink-0 items-center gap-2.5 pr-1.5 pl-4">
-    <svg class="pointer-events-none size-4 text-accent" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M14.5 3.2A9 9 0 1 0 20.8 15 7.2 7.2 0 0 1 14.5 3.2z" />
-    </svg>
+  <header data-tauri-drag-region class="flex h-11 shrink-0 items-center gap-1.5 pr-1.5 pl-2">
+    {#if view === "settings"}
+      <button class={tb} onclick={() => (view = "home")} aria-label="Back" title="Back (Esc)"><ArrowLeft class="size-4" /></button>
+    {:else}
+      <span class="pointer-events-none grid size-8 place-items-center">
+        <svg class="size-4 text-accent" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M14.5 3.2A9 9 0 1 0 20.8 15 7.2 7.2 0 0 1 14.5 3.2z" />
+        </svg>
+      </span>
+    {/if}
     <span class="pointer-events-none text-[13px] font-semibold tracking-wide">Mawaqiti</span>
     <div class="ml-auto flex items-center gap-1">
       <button class={tb} onclick={toggleSize} aria-label={wide ? "Compact view" : "Expanded view"} title={wide ? "Compact view" : "Expanded view"}>
         {#if wide}<Minimize2 class="size-4" />{:else}<Maximize2 class="size-4" />{/if}
       </button>
-      {#if settings}
-        <button class={tb} onclick={() => (settingsOpen = true)} aria-label="Settings" title="Settings"><Settings2 class="size-4" /></button>
+      {#if settings && view === "home"}
+        <button class={tb} onclick={() => (view = "settings")} aria-label="Settings" title="Settings"><Settings2 class="size-4" /></button>
       {/if}
       <button class={tb} onclick={() => win.minimize()} aria-label="Minimize" title="Minimize"><Minus class="size-4" /></button>
       <button class="{tb} hover:bg-red-500/90 hover:text-white" onclick={() => win.close()} aria-label="Close to tray" title="Close to tray">
@@ -90,9 +109,11 @@
     </div>
   </header>
 
-  {#if settings && times && next}
+  {#if settings && view === "settings"}
+    <SettingsPage {settings} onchange={save} />
+  {:else if settings && times && next}
     {@const NextIcon = ICONS[next.prayer]}
-    <main class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3 md:grid md:grid-cols-[1.2fr_1fr] md:gap-5 md:overflow-visible md:px-5 md:pb-5">
+    <main in:fly={enter} class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3 md:grid md:grid-cols-[1.2fr_1fr] md:gap-5 md:overflow-visible md:px-5 md:pb-5">
       <!-- Hero -->
       <section class="glass relative flex shrink-0 flex-col overflow-hidden rounded-3xl p-5 md:p-9">
         <div aria-hidden="true" class="pointer-events-none absolute -top-32 -right-24 size-80 rounded-full bg-accent/20 blur-3xl"></div>
@@ -100,7 +121,7 @@
 
         <div class="relative flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted">
           <button
-            onclick={() => (settingsOpen = true)}
+            onclick={() => (view = "settings")}
             class="glass inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium text-fg transition hover:brightness-110"
             title="Change location"
           >
@@ -168,19 +189,17 @@
       </ul>
     </main>
   {:else}
-    <main class="grid flex-1 place-items-center p-6">
-      <div class="grid max-w-xs justify-items-center gap-3 text-center">
-        <span class="glass grid size-16 place-items-center rounded-2xl text-accent">
-          <MapPin class="size-7" />
+    <main in:fly={enter} class="relative grid flex-1 place-items-center overflow-hidden p-6">
+      <div aria-hidden="true" class="pointer-events-none absolute top-0 left-1/2 size-[30rem] -translate-x-1/2 rounded-full bg-accent/15 blur-3xl"></div>
+      <div class="relative w-full max-w-lg text-center">
+        <span class="glass mx-auto grid size-16 place-items-center rounded-2xl text-accent shadow-[0_12px_40px_-12px_var(--accent)]">
+          <svg class="size-8" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14.5 3.2A9 9 0 1 0 20.8 15 7.2 7.2 0 0 1 14.5 3.2z" /></svg>
         </span>
-        <h1 class="font-display text-2xl font-semibold">Set your location</h1>
-        <p class="text-sm text-muted">Prayer times are calculated for your city, right on your PC.</p>
-        <button onclick={() => (settingsOpen = true)} class="mt-2 rounded-xl bg-accent px-6 py-2.5 text-sm font-semibold text-on-accent">
-          Choose city
-        </button>
+        <h1 class="mt-7 font-display text-4xl font-semibold tracking-tight md:text-5xl">Where do you pray?</h1>
+        <p class="mt-3 text-muted">Pick your city and you're set. Times are calculated right on your PC.</p>
+        <div class="mt-9 text-left"><CitySearch large autofocus onpick={start} /></div>
+        <p class="mt-5 text-xs text-muted">The calculation method is picked for your country. You can change it in Settings.</p>
       </div>
     </main>
   {/if}
 </div>
-
-<SettingsDialog bind:open={settingsOpen} {settings} onsave={save} />

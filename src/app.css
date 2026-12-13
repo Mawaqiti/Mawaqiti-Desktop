@@ -28,8 +28,11 @@
   --panel: rgb(32 32 34 / 0.7); /* neutral, frosted via backdrop blur */
   --fg: #f3f5f9;
   --muted: rgb(226 232 240 / 0.58);
-  --accent: #6ee7b7;
-  --on-accent: #052e1f;
+  /* Accent pair (dark theme, light theme); overridden from prefs by applyAccent(). */
+  --accent-dark: #6ee7b7;
+  --accent-light: #047857;
+  --accent: var(--accent-dark);
+  --on-accent: #0b0d10;
   --warn: #fcd34d;
   --surface: rgb(255 255 255 / 0.06);
   --edge: rgb(255 255 255 / 0.1);
@@ -43,7 +46,7 @@
     --panel: rgb(255 255 255 / 0.7);
     --fg: #0d1014;
     --muted: rgb(13 16 20 / 0.55);
-    --accent: #047857;
+    --accent: var(--accent-light);
     --on-accent: #ffffff;
     --warn: #b45309;
     --surface: rgb(255 255 255 / 0.55);

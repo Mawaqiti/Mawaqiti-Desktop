@@ -1,5 +1,13 @@
 import { Moon, MoonStar, Sun, SunMedium, Sunrise, Sunset } from "@lucide/svelte";
+import { cubicOut } from "svelte/easing";
 import type { Prayer } from "./prayer";
+
+/** The one entrance used by every screen: a short fade with a small rise. */
+export const enter = {
+  y: 8,
+  duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 220,
+  easing: cubicOut,
+};
 
 export const ICONS: Record<Prayer, typeof Sun> = {
   fajr: MoonStar,
