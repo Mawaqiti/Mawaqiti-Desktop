@@ -11,3 +11,6 @@ vite.config.ts.timestamp-*
 
 # Time listes for analysis; never commit
 analaysis-lod/
+
+# Thmanyah Sans: its license forbids redistributing the font files (see README)
+static/fonts/*.otf
