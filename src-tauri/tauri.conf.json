@@ -42,6 +42,14 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "publisher": "Mawaqiti",
+    "copyright": "Copyright © 2026 Mawaqiti",
+    "shortDescription": "Prayer time reminders",
+    "resources": {
+      "../LICENSE": "LICENSE.txt",
+      "../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
+      "../THIRD_PARTY_NOTICES_RUST.md": "THIRD_PARTY_NOTICES_RUST.md"
+    }
   }
 }
