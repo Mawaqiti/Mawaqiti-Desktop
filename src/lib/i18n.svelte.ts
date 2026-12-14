@@ -74,7 +74,7 @@ const en = {
   previewFoot: "Reminders come 5 minutes before each prayer, and at the time.",
   testReminder: "Show a test reminder",
   about: "About",
-  aboutText: "Calm prayer-time reminders that stay out of your way. Free and open source.",
+  aboutText: "Never miss a prayer. Gentle reminders for each prayer time, light on your PC. Free and open source.",
   version: "Version {v}",
 
   // City search
@@ -158,7 +158,7 @@ const ar: typeof en = {
   previewFoot: "يصلك تنبيه قبل كل صلاة بخمس دقائق، وعند دخول وقتها.",
   testReminder: "عرض تنبيه تجريبي",
   about: "حول التطبيق",
-  aboutText: "تذكير هادئ بمواقيت الصلاة لا يقاطع عملك أو لعبك. مجاني ومفتوح المصدر.",
+  aboutText: "لا تفوّت صلاتك. تذكير لطيف بمواقيت الصلاة، خفيف على جهازك. مجاني ومفتوح المصدر.",
   version: "الإصدار {v}",
 
   searchCity: "ابحث عن مدينتك…",

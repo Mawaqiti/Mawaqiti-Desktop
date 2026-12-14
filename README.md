@@ -2,7 +2,7 @@
 
 # Mawaqiti · مواقيتي
 
-**Prayer times for Windows that remind you, then get out of the way.**
+**Never miss a prayer.** Prayer-time reminders for Windows, light enough to leave running all day.
 
 A small reminder 5 minutes before each prayer and another when it's time, from a desktop app light enough to leave running while you game.
 
@@ -14,7 +14,7 @@ English · العربية
 
 ## Features
 
-- **Reminders that don't interrupt.** A small glass popup in the bottom-right corner, 5 minutes before each prayer and again at the time. It never takes focus, so a game or video keeps running. It closes by itself, or when you click it. It shows over borderless and windowed games; exclusive fullscreen hides it.
+- **Gentle reminders.** A small glass popup in the bottom-right corner, 5 minutes before each prayer and again at the time. It never takes focus or minimizes a game, so you can finish what you're doing and go pray. It closes by itself, or when you click it. It shows over borderless and windowed games; exclusive fullscreen hides it.
 - **Light on your PC.** Closing the window destroys it. Only the reminder engine keeps running in the tray, at about 5 MB of memory. Opening it again takes about a second.
 - **The next prayer in your tray.** The tray icon shows the next prayer's icon and gets a red dot in its last 5 minutes. Hover over it for "Asr · in 1h 23m".
 - **Calculated on your PC.** Times are computed offline with [adhan](https://github.com/batoulapps/adhan-js). The only network requests are the city search and a daily update check.
