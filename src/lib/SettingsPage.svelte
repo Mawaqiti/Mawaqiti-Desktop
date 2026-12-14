@@ -3,12 +3,15 @@
   import { invoke } from "@tauri-apps/api/core";
   import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
   import { onMount } from "svelte";
-  import { Bell, Check, ChevronDown, MapPin } from "@lucide/svelte";
+  import { getVersion } from "@tauri-apps/api/app";
+  import { openUrl } from "@tauri-apps/plugin-opener";
+  import { Bell, Check, ChevronDown, ExternalLink, MapPin } from "@lucide/svelte";
   import { METHODS, PRAYERS, nextPrayer, recommendedMethod, timesFor, type Method, type Settings } from "#lib/prayer.js";
   import { DICT, fmt, i18n, setLang } from "#lib/i18n.svelte.js";
   import { ACCENTS, LANGUAGES, applyAccent, loadPrefs, savePrefs, type Accent } from "#lib/prefs.js";
   import { ICONS, enter } from "#lib/ui.js";
   import CitySearch, { type Place } from "#lib/CitySearch.svelte";
+  import Logo from "#lib/Logo.svelte";
 
   // Every change applies and saves immediately; no Save button.
   let { settings, onchange }: { settings: Settings; onchange: (s: Settings) => void } = $props();
@@ -19,6 +22,8 @@
   let prefs = $state(loadPrefs());
   let changingCity = $state(false);
   let startup = $state(false);
+  let version = $state("");
+  onMount(() => void getVersion().then((v) => (version = v)));
   onMount(() => void isEnabled().then((on) => (startup = on)).catch(() => {}));
 
   async function toggleStartup() {
@@ -191,6 +196,27 @@
             {/each}
           </div>
         </div>
+      </section>
+
+      <h2 class="{heading} mt-9">{t.about}</h2>
+      <section class="{card} flex flex-wrap items-center gap-x-5 gap-y-4 px-5 py-5">
+        <span class="grid size-14 shrink-0 place-items-center rounded-2xl bg-accent/12 text-accent">
+          <Logo class="size-8" />
+        </span>
+        <div class="min-w-0 flex-1">
+          <p class="font-display text-lg font-semibold">
+            Mawaqiti · <span lang="ar" dir="rtl">مواقيتي</span>
+            {#if version}<span class="ms-2 align-middle text-xs font-medium text-muted">{t.version.replace("{v}", version)}</span>{/if}
+          </p>
+          <p class="mt-1 text-sm text-muted">{t.aboutText}</p>
+        </div>
+        <button
+          type="button"
+          onclick={() => openUrl("https://github.com/Mawaqiti/Mawaqiti-Desktop")}
+          class="glass inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition hover:brightness-110 {focus}"
+        >
+          GitHub <ExternalLink class="size-4 text-accent rtl:-scale-x-100" />
+        </button>
       </section>
     </div>
 

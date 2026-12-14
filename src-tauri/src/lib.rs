@@ -51,10 +51,25 @@ struct PendingUpdate(Mutex<Option<tauri_plugin_updater::Update>>);
 fn update_checker(app: AppHandle) {
     std::thread::sleep(Duration::from_secs(60));
     loop {
-        let found = app.updater().ok().and_then(|u| tauri::async_runtime::block_on(u.check()).ok().flatten());
+        let found = app
+            .updater()
+            .ok()
+            .and_then(|u| tauri::async_runtime::block_on(u.check()).ok().flatten());
         if let Some(update) = found {
-            let label = app.state::<Schedule>().0.lock().unwrap().labels.update.clone();
-            let text = if label.is_empty() { "Install update {v}".into() } else { label }.replace("{v}", &update.version);
+            let label = app
+                .state::<Schedule>()
+                .0
+                .lock()
+                .unwrap()
+                .labels
+                .update
+                .clone();
+            let text = if label.is_empty() {
+                "Install update {v}".into()
+            } else {
+                label
+            }
+            .replace("{v}", &update.version);
             let items = app.state::<TrayItems>();
             if let Ok(item) = MenuItem::with_id(&app, "update", text, true, None::<&str>) {
                 let _ = items.menu.insert(&item, 2); // after the next-prayer line and its separator
@@ -68,7 +83,9 @@ fn update_checker(app: AppHandle) {
 
 /// Downloads and installs the pending update (Windows runs the installer, then the app restarts).
 fn install_update(app: &AppHandle) {
-    let Some(update) = app.state::<PendingUpdate>().0.lock().unwrap().take() else { return };
+    let Some(update) = app.state::<PendingUpdate>().0.lock().unwrap().take() else {
+        return;
+    };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         if update.download_and_install(|_, _| {}, || {}).await.is_ok() {
@@ -261,6 +278,15 @@ const AUTOSTART_ARG: &str = "--autostart";
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Must stay the FIRST plugin (`tauri add` inserts new plugins above it, so check after adding one):
+        // a second launch hands off to this copy before any other plugin starts, so reminders never fire
+        // twice and its window-state never overwrites the real one on exit.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !args.iter().any(|a| a == AUTOSTART_ARG) {
+                show_main(app);
+            }
+        }))
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         // Remember the main window's size and position. Not visibility (it starts hidden for quiet launches)
         // and not the reminder popup (always placed bottom-right).
@@ -270,12 +296,6 @@ pub fn run() {
                 .with_denylist(&["alert"])
                 .build(),
         )
-        // Must be the first plugin: a second launch just brings up this copy, so reminders never fire twice.
-        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            if !args.iter().any(|a| a == AUTOSTART_ARG) {
-                show_main(app);
-            }
-        }))
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .arg(AUTOSTART_ARG)
@@ -313,7 +333,12 @@ pub fn run() {
                 })
                 .build(app)?;
 
-            app.manage(TrayItems { next, open, quit, menu });
+            app.manage(TrayItems {
+                next,
+                open,
+                quit,
+                menu,
+            });
             app.manage(PendingUpdate::default());
 
             // The main window is created hidden. A normal launch shows it; a login launch leaves it hidden,
@@ -403,6 +428,18 @@ mod tests {
             ("in {h}h {m}m", "in {m} min")
         );
         assert_eq!(alerts.len(), 2);
+    }
+
+    /// `tauri add` inserts plugins at the top of the builder chain. Single-instance must stay first, or a
+    /// second launch starts other plugins (window-state saving over the real window) before it hands off.
+    #[test]
+    fn single_instance_is_the_first_plugin() {
+        let src = include_str!("lib.rs");
+        let first = src.find(".plugin(").expect("no plugins registered");
+        assert!(
+            src[first..].starts_with(".plugin(tauri_plugin_single_instance::init"),
+            "the first .plugin(...) in run() must be single-instance"
+        );
     }
 
     #[test]
