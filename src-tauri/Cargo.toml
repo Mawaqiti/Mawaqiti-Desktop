@@ -2,6 +2,8 @@
 name = "mawaqiti"
 version = "0.1.0"
 description = "Lightweight prayer time reminders"
+license = "MIT"
+publish = false
 authors = ["you"]
 edition = "2024"
 

@@ -11,7 +11,7 @@ Mawaqiti includes the following third-party software. Their license texts are re
 | [@tauri-apps/api](https://www.npmjs.com/package/@tauri-apps/api) | 2.13.0 | Apache-2.0 OR MIT | JavaScript API for Tauri (dual-licensed Apache-2.0 OR MIT; MIT text below) |
 | [tailwindcss](https://www.npmjs.com/package/tailwindcss) | 4.3.5 | MIT | CSS framework (its base styles are included in the built CSS) |
 
-**Rust crates.** The app's Rust side (Tauri and its dependencies, listed in `src-tauri/Cargo.lock`) is under each crate's own license, mostly MIT and/or Apache-2.0. Generate the complete list with [cargo-about](https://github.com/EmbarkStudios/cargo-about) before publishing a release.
+**Rust crates.** The app's Rust side (Tauri and its dependencies) is built from about 225 crates under MIT, Apache-2.0, Unicode-3.0, MPL-2.0, BSD-3-Clause and zlib licenses. Their full license texts are in [THIRD_PARTY_NOTICES_RUST.md](THIRD_PARTY_NOTICES_RUST.md). The MPL-2.0 crates (`cssparser`, `cssparser-macros`, `selectors`, `dtoa-short`, `option-ext`) are used unmodified; their source code is available on [crates.io](https://crates.io).
 
 **Thmanyah Sans font.** Copyright © 2026 Thmanyah Publishing and Distribution, under the [Thmanyah Font License](https://font.thmanyah.com). The font is **not** included in this repository: its license forbids redistributing the font files. It's only embedded in built copies of the app, which the license allows. See the README for where to put the font files when building.
 
