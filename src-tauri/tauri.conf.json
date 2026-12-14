@@ -25,7 +25,8 @@
           "effects": [
             "acrylic"
           ]
-        }
+        },
+        "visible": false
       }
     ],
     "security": {

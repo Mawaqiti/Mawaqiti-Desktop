@@ -1,6 +1,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
+  import { enable } from "@tauri-apps/plugin-autostart";
   import { ArrowLeft, MapPin, Maximize2, Minimize2, Minus, Settings2, X } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { PRAYERS, alertSchedule, loadSettings, nextPrayer, recommendedMethod, saveSettings, timesFor, type Settings } from "$lib/prayer";
@@ -39,7 +40,10 @@
     void day;
     if (!settings) return;
     const labels = { names: t.prayers, inHM: t.inHM, inM: t.inM, open: t.open, quit: t.quit };
-    invoke("set_schedule", { alerts: alertSchedule(settings, new Date()), labels });
+    invoke("set_schedule", { alerts: alertSchedule(settings, new Date()), labels }).then(async () => {
+      // Started with Windows: the window was never shown, so free its memory now that Rust has the schedule.
+      if (!(await win.isVisible())) win.close();
+    });
   });
 
   onMount(() => {
@@ -70,6 +74,7 @@
 
   // First run: one city pick sets everything up, with the method recommended for its country.
   function start(p: Place) {
+    enable().catch(() => {}); // first run: keep reminders working after a restart (toggle in Settings)
     save({
       city: [p.name, p.country].filter(Boolean).join(", "),
       lat: p.latitude,

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { fly } from "svelte/transition";
   import { invoke } from "@tauri-apps/api/core";
+  import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
+  import { onMount } from "svelte";
   import { Bell, Check, ChevronDown, MapPin } from "@lucide/svelte";
   import { METHODS, PRAYERS, nextPrayer, recommendedMethod, timesFor, type Method, type Settings } from "$lib/prayer";
   import { DICT, fmt, i18n, setLang } from "$lib/i18n.svelte";
@@ -16,6 +18,13 @@
 
   let prefs = $state(loadPrefs());
   let changingCity = $state(false);
+  let startup = $state(false);
+  onMount(() => void isEnabled().then((on) => (startup = on)).catch(() => {}));
+
+  async function toggleStartup() {
+    startup = !startup;
+    await (startup ? enable() : disable()).catch(() => (startup = !startup)); // revert if Windows refused
+  }
 
   const update = (patch: Partial<Settings>) => onchange({ ...settings, ...patch });
   // Only recommend when we know the country (cities saved before it was stored have none).
@@ -92,6 +101,19 @@
             </select>
             <ChevronDown class="pointer-events-none absolute top-1/2 end-3.5 size-4 -translate-y-1/2 text-muted" />
           </div>
+        </div>
+        <div class={row}>
+          {@render label(t.startup, t.startupHint)}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={startup}
+            aria-label={t.startup}
+            onclick={toggleStartup}
+            class="relative h-7 w-12 shrink-0 rounded-full transition-colors {focus} {startup ? 'bg-accent' : 'bg-surface shadow-[inset_0_0_0_1px_var(--edge)]'}"
+          >
+            <span class="absolute start-1 top-1 size-5 rounded-full bg-white shadow transition-transform duration-200 {startup ? 'translate-x-5 rtl:-translate-x-5' : ''}"></span>
+          </button>
         </div>
       </section>
 

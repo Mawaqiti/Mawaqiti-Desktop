@@ -40,11 +40,18 @@ struct TrayItems {
 
 /// ("Asr · in 1h 23m", minutes left, prayer key) for the next prayer, or None before the window has sent a schedule.
 fn next_text(s: &State, now: u64) -> Option<(String, u64, String)> {
-    let next = s.alerts.iter().filter(|a| !a.soon && a.at > now).min_by_key(|a| a.at)?;
+    let next = s
+        .alerts
+        .iter()
+        .filter(|a| !a.soon && a.at > now)
+        .min_by_key(|a| a.at)?;
     let name = s.labels.names.get(&next.prayer).unwrap_or(&next.prayer);
     let mins = (next.at - now).div_ceil(60_000);
     let left = if mins >= 60 {
-        s.labels.in_hm.replace("{h}", &(mins / 60).to_string()).replace("{m}", &(mins % 60).to_string())
+        s.labels
+            .in_hm
+            .replace("{h}", &(mins / 60).to_string())
+            .replace("{m}", &(mins % 60).to_string())
     } else {
         s.labels.in_m.replace("{m}", &mins.to_string())
     };
@@ -74,18 +81,33 @@ fn prayer_icon(prayer: &str, soon: bool) -> Option<tauri::image::Image<'static>>
 struct Schedule(Mutex<State>, Condvar);
 
 fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64
 }
 
 /// Shows the real popup for `prayer` (as a 5-minute warning) so users can see what reminders look like.
 /// Async: building a window inside a sync command (main thread) deadlocks on Windows.
 #[tauri::command]
 async fn preview_alert(app: AppHandle, prayer: String) {
-    show_alert(&app, &Alert { at: now_ms() + 5 * 60_000, prayer, soon: true });
+    show_alert(
+        &app,
+        &Alert {
+            at: now_ms() + 5 * 60_000,
+            prayer,
+            soon: true,
+        },
+    );
 }
 
 #[tauri::command]
-fn set_schedule(alerts: Vec<Alert>, labels: Labels, sched: tauri::State<Schedule>, items: tauri::State<TrayItems>) {
+fn set_schedule(
+    alerts: Vec<Alert>,
+    labels: Labels,
+    sched: tauri::State<Schedule>,
+    items: tauri::State<TrayItems>,
+) {
     let _ = items.open.set_text(&labels.open);
     let _ = items.quit.set_text(&labels.quit);
     let mut s = sched.0.lock().unwrap();
@@ -103,12 +125,16 @@ fn scheduler(app: AppHandle) {
         let (show, text) = {
             let mut s = sched.0.lock().unwrap();
             let now = now_ms();
-            let (due, rest): (Vec<_>, Vec<_>) =
-                std::mem::take(&mut s.alerts).into_iter().partition(|a| a.at <= now);
+            let (due, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut s.alerts)
+                .into_iter()
+                .partition(|a| a.at <= now);
             s.alerts = rest;
             s.fired = due.iter().map(|a| a.at).max().unwrap_or(s.fired);
             // After sleep/hibernate, skip stale alerts and show only the latest one.
-            (due.into_iter().filter(|a| now - a.at < 10 * 60_000).last(), next_text(&s, now))
+            (
+                due.into_iter().filter(|a| now - a.at < 10 * 60_000).last(),
+                next_text(&s, now),
+            )
         };
         // Lock released first: window creation hops to the main thread, which may be in set_schedule.
         if let Some(a) = show {
@@ -133,7 +159,12 @@ fn scheduler(app: AppHandle) {
         // Capped wait: the monotonic clock doesn't track suspend or clock changes; 30 s also keeps
         // the tray's minute countdown fresh.
         let wait = next.saturating_sub(now_ms()).min(30_000);
-        drop(sched.1.wait_timeout(s, Duration::from_millis(wait)).unwrap());
+        drop(
+            sched
+                .1
+                .wait_timeout(s, Duration::from_millis(wait))
+                .unwrap(),
+        );
     }
 }
 
@@ -175,17 +206,29 @@ fn show_main(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
-    // Closing destroys the window so WebView2 (~130 MB) exits; rebuild it from the config on demand.
+    // Closing destroys the window so WebView2 (~130 MB) exits; rebuild it from the config on demand
+    // (the config creates it hidden, see run()).
     if let Some(cfg) = app.config().app.windows.iter().find(|w| w.label == "main") {
         if let Ok(w) = WebviewWindowBuilder::from_config(app, cfg).and_then(|b| b.build()) {
+            let _ = w.show();
             let _ = w.set_focus();
         }
     }
 }
 
+/// Passed by the "start with Windows" entry: start quietly in the tray instead of opening the window.
+const AUTOSTART_ARG: &str = "--autostart";
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Must be the first plugin: a second launch just brings up this copy, so reminders never fire twice.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !args.iter().any(|a| a == AUTOSTART_ARG) {
+                show_main(app);
+            }
+        }))
+        .plugin(tauri_plugin_autostart::Builder::new().arg(AUTOSTART_ARG).build())
         .manage(Schedule::default())
         .invoke_handler(tauri::generate_handler![set_schedule, preview_alert])
         .setup(|app| {
@@ -217,6 +260,12 @@ pub fn run() {
                 .build(app)?;
 
             app.manage(TrayItems { next, open, quit });
+
+            // The main window is created hidden. A normal launch shows it; a login launch leaves it hidden,
+            // and the page closes it once it has handed over the schedule.
+            if !std::env::args().any(|a| a == AUTOSTART_ARG) {
+                show_main(app.handle());
+            }
             let handle = app.handle().clone();
             std::thread::spawn(move || scheduler(handle));
             Ok(())
@@ -225,7 +274,10 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|_, event| {
             // Closing the last window keeps the app in the tray (reminders keep running); only Quit exits.
-            if let RunEvent::ExitRequested { api, code: None, .. } = event {
+            if let RunEvent::ExitRequested {
+                api, code: None, ..
+            } = event
+            {
                 api.prevent_exit();
             }
         });
@@ -237,21 +289,40 @@ mod tests {
 
     fn state(alerts: Vec<Alert>) -> State {
         let labels = Labels {
-            names: HashMap::from([("asr".into(), "Asr".into()), ("maghrib".into(), "Maghrib".into())]),
+            names: HashMap::from([
+                ("asr".into(), "Asr".into()),
+                ("maghrib".into(), "Maghrib".into()),
+            ]),
             in_hm: "in {h}h {m}m".into(),
             in_m: "in {m} min".into(),
             ..Default::default()
         };
-        State { alerts, fired: 0, labels }
+        State {
+            alerts,
+            fired: 0,
+            labels,
+        }
     }
     const MIN: u64 = 60_000;
 
     #[test]
     fn next_text_picks_the_next_on_time_alert_and_rounds_up() {
         let s = state(vec![
-            Alert { at: 200 * MIN, prayer: "maghrib".into(), soon: false },
-            Alert { at: 83 * MIN, prayer: "asr".into(), soon: true }, // 5-min warnings are skipped
-            Alert { at: 88 * MIN, prayer: "asr".into(), soon: false },
+            Alert {
+                at: 200 * MIN,
+                prayer: "maghrib".into(),
+                soon: false,
+            },
+            Alert {
+                at: 83 * MIN,
+                prayer: "asr".into(),
+                soon: true,
+            }, // 5-min warnings are skipped
+            Alert {
+                at: 88 * MIN,
+                prayer: "asr".into(),
+                soon: false,
+            },
         ]);
         let text = |now| next_text(&s, now).map(|(t, _, _)| t);
         assert_eq!(text(0).as_deref(), Some("Asr · in 1h 28m"));
