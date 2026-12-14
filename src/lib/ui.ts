@@ -1,4 +1,4 @@
-import { Moon, MoonStar, Sun, SunMedium, Sunrise, Sunset } from "@lucide/svelte";
+import { CloudSun, Moon, MoonStar, Sun, Sunrise, Sunset } from "@lucide/svelte";
 import { cubicOut } from "svelte/easing";
 import type { Prayer } from "./prayer";
 
@@ -9,11 +9,12 @@ export const enter = {
   easing: cubicOut,
 };
 
+// Keep in sync with scripts/tray-icons.mjs (the tray PNGs are rendered from the same icons).
 export const ICONS: Record<Prayer, typeof Sun> = {
   fajr: MoonStar,
   sunrise: Sunrise,
   dhuhr: Sun,
-  asr: SunMedium,
+  asr: CloudSun,
   maghrib: Sunset,
   isha: Moon,
 };
