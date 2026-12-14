@@ -4,12 +4,12 @@
   import { enable } from "@tauri-apps/plugin-autostart";
   import { ArrowLeft, MapPin, Maximize2, Minimize2, Minus, Settings2, X } from "@lucide/svelte";
   import { onMount } from "svelte";
-  import { PRAYERS, alertSchedule, loadSettings, trayLabels, nextPrayer, recommendedMethod, saveSettings, timesFor, type Settings } from "$lib/prayer";
-  import { DICT, fmt, fmtDay, fmtHijri, i18n, inTime } from "$lib/i18n.svelte";
-  import { ICONS, enter, spotlight } from "$lib/ui";
-  import Rolling from "$lib/Rolling.svelte";
-  import SettingsPage from "$lib/SettingsPage.svelte";
-  import CitySearch, { type Place } from "$lib/CitySearch.svelte";
+  import { PRAYERS, alertSchedule, loadSettings, trayLabels, nextPrayer, recommendedMethod, saveSettings, timesFor, type Settings } from "#lib/prayer.js";
+  import { DICT, fmt, fmtDay, fmtHijri, i18n, inTime } from "#lib/i18n.svelte.js";
+  import { ICONS, enter, spotlight } from "#lib/ui.js";
+  import Rolling from "#lib/Rolling.svelte";
+  import SettingsPage from "#lib/SettingsPage.svelte";
+  import CitySearch, { type Place } from "#lib/CitySearch.svelte";
   import { fly } from "svelte/transition";
 
   const COMPACT = [400, 640] as const;

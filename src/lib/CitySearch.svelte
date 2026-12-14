@@ -11,7 +11,7 @@
 
 <script lang="ts">
   import { LoaderCircle, MapPin, Search } from "@lucide/svelte";
-  import { DICT, i18n } from "$lib/i18n.svelte";
+  import { DICT, i18n } from "#lib/i18n.svelte.js";
 
   let {
     onpick,

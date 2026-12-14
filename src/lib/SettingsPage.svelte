@@ -4,11 +4,11 @@
   import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
   import { onMount } from "svelte";
   import { Bell, Check, ChevronDown, MapPin } from "@lucide/svelte";
-  import { METHODS, PRAYERS, nextPrayer, recommendedMethod, timesFor, type Method, type Settings } from "$lib/prayer";
-  import { DICT, fmt, i18n, setLang } from "$lib/i18n.svelte";
-  import { ACCENTS, LANGUAGES, applyAccent, loadPrefs, savePrefs, type Accent } from "$lib/prefs";
-  import { ICONS, enter } from "$lib/ui";
-  import CitySearch, { type Place } from "$lib/CitySearch.svelte";
+  import { METHODS, PRAYERS, nextPrayer, recommendedMethod, timesFor, type Method, type Settings } from "#lib/prayer.js";
+  import { DICT, fmt, i18n, setLang } from "#lib/i18n.svelte.js";
+  import { ACCENTS, LANGUAGES, applyAccent, loadPrefs, savePrefs, type Accent } from "#lib/prefs.js";
+  import { ICONS, enter } from "#lib/ui.js";
+  import CitySearch, { type Place } from "#lib/CitySearch.svelte";
 
   // Every change applies and saves immediately; no Save button.
   let { settings, onchange }: { settings: Settings; onchange: (s: Settings) => void } = $props();

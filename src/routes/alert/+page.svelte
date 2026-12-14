@@ -2,9 +2,9 @@
   import { Effect, getCurrentWindow } from "@tauri-apps/api/window";
   import { onMount } from "svelte";
   import { X } from "@lucide/svelte";
-  import type { Alert } from "$lib/prayer";
-  import { DICT, fmt, i18n } from "$lib/i18n.svelte";
-  import { ICONS } from "$lib/ui";
+  import type { Alert } from "#lib/prayer.js";
+  import { DICT, fmt, i18n } from "#lib/i18n.svelte.js";
+  import { ICONS } from "#lib/ui.js";
 
   // Injected by Rust; the fallback lets you preview the design at /alert in a browser.
   const a: Alert = (window as unknown as { __ALERT__?: Alert }).__ALERT__ ?? { at: Date.now() + 5 * 60_000, prayer: "asr", soon: true };

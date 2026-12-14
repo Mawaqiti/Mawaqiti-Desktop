@@ -1,7 +1,7 @@
 <script lang="ts">
   import "../app.css";
-  import { applyAccent, loadPrefs } from "$lib/prefs";
-  import { setLang } from "$lib/i18n.svelte";
+  import { applyAccent, loadPrefs } from "#lib/prefs.js";
+  import { setLang } from "#lib/i18n.svelte.js";
 
   // Runs in every window (main and alert) before first paint.
   const prefs = loadPrefs();
