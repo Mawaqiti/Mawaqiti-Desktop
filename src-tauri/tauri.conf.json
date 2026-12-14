@@ -51,5 +51,17 @@
       "../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
       "../THIRD_PARTY_NOTICES_RUST.md": "THIRD_PARTY_NOTICES_RUST.md"
     }
+  },
+  "plugins": {
+    "updater": {
+      "requireSignedVersion": true,
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJGRjI4NUU0NEIzQkEzRUMKUldUc296dEw1SVh5ditGazVwbGRabEh4S3ViNloyeXV5NGxXemVVd3JiVE9KVnFqZitic1BTVWwK",
+      "endpoints": [
+        "https://github.com/Mawaqiti/Mawaqiti-Desktop/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

@@ -5,6 +5,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, Wry};
+use tauri_plugin_updater::UpdaterExt;
+use tauri_plugin_window_state::StateFlags;
 
 #[derive(Deserialize, Serialize, Clone)]
 struct Alert {
@@ -22,6 +24,7 @@ struct Labels {
     in_m: String,                   // e.g. "in {m} min"
     open: String,
     quit: String,
+    update: String, // e.g. "Install update {v}"
 }
 
 #[derive(Default)]
@@ -36,6 +39,42 @@ struct TrayItems {
     next: MenuItem<Wry>,
     open: MenuItem<Wry>,
     quit: MenuItem<Wry>,
+    menu: Menu<Wry>,
+}
+
+/// An update found by the daily check, waiting for the user to click "Install update" in the tray.
+#[derive(Default)]
+struct PendingUpdate(Mutex<Option<tauri_plugin_updater::Update>>);
+
+/// Checks GitHub Releases a minute after start, then daily. Never installs on its own: it only adds
+/// "Install update" to the tray menu, so the app never restarts in the middle of a game.
+fn update_checker(app: AppHandle) {
+    std::thread::sleep(Duration::from_secs(60));
+    loop {
+        let found = app.updater().ok().and_then(|u| tauri::async_runtime::block_on(u.check()).ok().flatten());
+        if let Some(update) = found {
+            let label = app.state::<Schedule>().0.lock().unwrap().labels.update.clone();
+            let text = if label.is_empty() { "Install update {v}".into() } else { label }.replace("{v}", &update.version);
+            let items = app.state::<TrayItems>();
+            if let Ok(item) = MenuItem::with_id(&app, "update", text, true, None::<&str>) {
+                let _ = items.menu.insert(&item, 2); // after the next-prayer line and its separator
+            }
+            *app.state::<PendingUpdate>().0.lock().unwrap() = Some(update);
+            return; // offered once per run
+        }
+        std::thread::sleep(Duration::from_secs(24 * 3600)); // offline or up to date: try again tomorrow
+    }
+}
+
+/// Downloads and installs the pending update (Windows runs the installer, then the app restarts).
+fn install_update(app: &AppHandle) {
+    let Some(update) = app.state::<PendingUpdate>().0.lock().unwrap().take() else { return };
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if update.download_and_install(|_, _| {}, || {}).await.is_ok() {
+            app.restart();
+        }
+    });
 }
 
 /// ("Asr · in 1h 23m", minutes left, prayer key) for the next prayer, or None before the window has sent a schedule.
@@ -222,13 +261,26 @@ const AUTOSTART_ARG: &str = "--autostart";
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        // Remember the main window's size and position. Not visibility (it starts hidden for quiet launches)
+        // and not the reminder popup (always placed bottom-right).
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(StateFlags::all() - StateFlags::VISIBLE)
+                .with_denylist(&["alert"])
+                .build(),
+        )
         // Must be the first plugin: a second launch just brings up this copy, so reminders never fire twice.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if !args.iter().any(|a| a == AUTOSTART_ARG) {
                 show_main(app);
             }
         }))
-        .plugin(tauri_plugin_autostart::Builder::new().arg(AUTOSTART_ARG).build())
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .arg(AUTOSTART_ARG)
+                .build(),
+        )
         .manage(Schedule::default())
         .invoke_handler(tauri::generate_handler![set_schedule, preview_alert])
         .setup(|app| {
@@ -237,13 +289,15 @@ pub fn run() {
             let open = MenuItem::with_id(app, "open", "Open Mawaqiti", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let sep = PredefinedMenuItem::separator(app)?;
+            let menu = Menu::with_items(app, &[&next, &sep, &open, &quit])?;
             TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().unwrap().clone())
                 .tooltip("Mawaqiti")
-                .menu(&Menu::with_items(app, &[&next, &sep, &open, &quit])?)
+                .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, e| match e.id.as_ref() {
                     "open" => show_main(app),
+                    "update" => install_update(app),
                     "quit" => app.exit(0),
                     _ => {}
                 })
@@ -259,7 +313,8 @@ pub fn run() {
                 })
                 .build(app)?;
 
-            app.manage(TrayItems { next, open, quit });
+            app.manage(TrayItems { next, open, quit, menu });
+            app.manage(PendingUpdate::default());
 
             // The main window is created hidden. A normal launch shows it; a login launch leaves it hidden,
             // and the page closes it once it has handed over the schedule.
@@ -268,6 +323,8 @@ pub fn run() {
             }
             let handle = app.handle().clone();
             std::thread::spawn(move || scheduler(handle));
+            let handle = app.handle().clone();
+            std::thread::spawn(move || update_checker(handle));
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -335,10 +392,16 @@ mod tests {
     /// schedule (no reminders, tray stuck on the logo). The same fixture is checked by tests/prayer.test.mjs.
     #[test]
     fn page_payload_is_accepted() {
-        let v: serde_json::Value = serde_json::from_str(include_str!("../../tests/fixtures/set-schedule.json")).unwrap();
-        let labels: Labels = serde_json::from_value(v["labels"].clone()).expect("labels from the page must deserialize");
-        let alerts: Vec<Alert> = serde_json::from_value(v["alerts"].clone()).expect("alerts from the page must deserialize");
-        assert_eq!((labels.in_hm.as_str(), labels.in_m.as_str()), ("in {h}h {m}m", "in {m} min"));
+        let v: serde_json::Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/set-schedule.json")).unwrap();
+        let labels: Labels = serde_json::from_value(v["labels"].clone())
+            .expect("labels from the page must deserialize");
+        let alerts: Vec<Alert> = serde_json::from_value(v["alerts"].clone())
+            .expect("alerts from the page must deserialize");
+        assert_eq!(
+            (labels.in_hm.as_str(), labels.in_m.as_str()),
+            ("in {h}h {m}m", "in {m} min")
+        );
         assert_eq!(alerts.len(), 2);
     }
 

@@ -118,12 +118,13 @@ export interface Alert {
 
 /** Tray texts sent with the schedule. Keys are the contract with `Labels` in src-tauri/src/lib.rs,
  * pinned by tests/fixtures/set-schedule.json (checked by both the JS and the Rust tests). */
-export const trayLabels = (t: { prayers: Record<Prayer, string>; inHM: string; inM: string; open: string; quit: string }) => ({
+export const trayLabels = (t: { prayers: Record<Prayer, string>; inHM: string; inM: string; open: string; quit: string; update: string }) => ({
   names: t.prayers,
   inHm: t.inHM,
   inM: t.inM,
   open: t.open,
   quit: t.quit,
+  update: t.update,
 });
 
 /** Alerts (5 min before + on time) for Rust to fire. A year ahead, because the window (which computes them)

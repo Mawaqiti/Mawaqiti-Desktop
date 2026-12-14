@@ -49,7 +49,7 @@ test("a full year of alerts is computed fast enough to run on every window load"
 test("set_schedule payload keys match the shared fixture Rust parses", () => {
   const fixture = JSON.parse(readFileSync(new URL("./fixtures/set-schedule.json", import.meta.url), "utf8"));
   const prayers = { fajr: "", sunrise: "", dhuhr: "", asr: "", maghrib: "", isha: "" };
-  const labels = trayLabels({ prayers, inHM: "", inM: "", open: "", quit: "" });
+  const labels = trayLabels({ prayers, inHM: "", inM: "", open: "", quit: "", update: "" });
   assert.deepEqual(Object.keys(labels).sort(), Object.keys(fixture.labels).sort());
   const [alert] = alertSchedule(mecca, new Date(), 1);
   assert.deepEqual(Object.keys(alert).sort(), Object.keys(fixture.alerts[0]).sort());

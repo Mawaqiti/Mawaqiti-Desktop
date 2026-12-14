@@ -17,7 +17,9 @@ English · العربية
 - **Reminders that don't interrupt.** A small glass popup in the bottom-right corner, 5 minutes before each prayer and again at the time. It never takes focus, so a game or video keeps running. It closes by itself, or when you click it. It shows over borderless and windowed games; exclusive fullscreen hides it.
 - **Light on your PC.** Closing the window destroys it. Only the reminder engine keeps running in the tray, at about 5 MB of memory. Opening it again takes about a second.
 - **The next prayer in your tray.** The tray icon shows the next prayer's icon and gets a red dot in its last 5 minutes. Hover over it for "Asr · in 1h 23m".
-- **Calculated on your PC.** Times are computed offline with [adhan](https://github.com/batoulapps/adhan-js). The only network request is the city search.
+- **Calculated on your PC.** Times are computed offline with [adhan](https://github.com/batoulapps/adhan-js). The only network requests are the city search and a daily update check.
+- **Updates itself, on your terms.** Once a day it checks GitHub for a new version. If there is one, the tray menu shows "Install update"; nothing installs until you click it.
+- **Remembers its window.** It reopens at the size and position you left it.
 - **Mawaqiti Calendar for Arab towns.** A local calendar method that matches the times many Arab towns follow (see [below](#mawaqiti-calendar)).
 - **12 standard methods** (Muslim World League, Umm al-Qura, Egyptian, ISNA, Diyanet and more), plus standard or Hanafi Asr. The method is suggested automatically from your city's country.
 - **Arabic and English.** Fully right-to-left Arabic, using the Thmanyah Sans font, with Hijri and Gregorian dates.
@@ -51,7 +53,10 @@ The method is suggested automatically in the area it covers, and you can choose 
 
 ## Privacy
 
-There are no accounts and no analytics. Your settings are stored on your PC. The only thing that leaves your machine is the text you type into the city search, which is sent to [Open-Meteo's geocoding API](https://open-meteo.com/en/docs/geocoding-api).
+There are no accounts and no analytics. Your settings are stored on your PC. Two things leave your machine:
+
+- **City search:** the text you type is sent to [Open-Meteo's geocoding API](https://open-meteo.com/en/docs/geocoding-api).
+- **Update check:** once a day the app downloads `latest.json` from this repository's GitHub Releases to see if there's a new version. GitHub sees the request like any download; nothing about you or your settings is sent.
 
 ## Build from source
 
@@ -78,6 +83,14 @@ npm run check                     # Svelte + TypeScript
 cd src-tauri && cargo test --lib  # tray text and icons
 ```
 
+## Releasing
+
+Installed copies update from GitHub Releases, so a release needs installers signed with the **updater key**. That's Tauri's own free signing, not a paid code-signing certificate. The private key lives outside the repo (default `~/.tauri/mawaqiti-updater.key`) and must never be committed. **Keep a backup: if it's lost, installed copies can't verify new versions and users would have to reinstall by hand.**
+
+1. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
+2. `node scripts/release.mjs` builds the signed installers and writes `src-tauri/target/release/bundle/latest.json`.
+3. Create the GitHub Release `vX.Y.Z` with `Mawaqiti_X.Y.Z_x64-setup.exe`, the `.msi` and `latest.json`.
+
 ## Project layout
 
 ```
@@ -91,6 +104,9 @@ src/
 src-tauri/
   src/lib.rs                 scheduler, reminder popup, tray, window lifecycle
   icons/tray/                tray icons per prayer (with and without the red dot)
+scripts/
+  tray-icons.mjs             rebuilds the tray icons from the app's Lucide icons
+  release.mjs                signed release build + latest.json for auto-update
 tests/                       Node tests (node --test)
 static/fonts/                Thmanyah Sans goes here (not in the repo, see above)
 ```
