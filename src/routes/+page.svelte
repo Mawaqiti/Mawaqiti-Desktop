@@ -97,8 +97,8 @@
       <button class={tb} onclick={() => (view = "home")} aria-label={t.back} title={t.back}><ArrowLeft class="size-4 rtl:-scale-x-100" /></button>
     {:else}
       <span class="pointer-events-none grid size-8 place-items-center">
-        <svg class="size-4 text-accent" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M14.5 3.2A9 9 0 1 0 20.8 15 7.2 7.2 0 0 1 14.5 3.2z" />
+        <svg class="size-4 text-accent" viewBox="36 30 184 204" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M52 208V138A106 106 0 0 1 128 36.33A106 106 0 0 1 204 138V208Q204 228 184 228H72Q52 228 52 208ZM120.23 96.08A48 48 0 1 0 169.29 156.69A39 39 0 0 1 120.23 96.08Z" />
         </svg>
       </span>
     {/if}
@@ -201,7 +201,7 @@
       <div aria-hidden="true" class="pointer-events-none absolute top-0 left-1/2 size-[30rem] -translate-x-1/2 rounded-full bg-accent/15 blur-3xl"></div>
       <div class="relative w-full max-w-lg text-center">
         <span class="glass mx-auto grid size-16 place-items-center rounded-2xl text-accent shadow-[0_12px_40px_-12px_var(--accent)]">
-          <svg class="size-8" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14.5 3.2A9 9 0 1 0 20.8 15 7.2 7.2 0 0 1 14.5 3.2z" /></svg>
+          <svg class="size-8" viewBox="36 30 184 204" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M52 208V138A106 106 0 0 1 128 36.33A106 106 0 0 1 204 138V208Q204 228 184 228H72Q52 228 52 208ZM120.23 96.08A48 48 0 1 0 169.29 156.69A39 39 0 0 1 120.23 96.08Z" /></svg>
         </span>
         <h1 class="mt-7 font-display text-4xl font-semibold tracking-tight md:text-5xl">{t.welcomeTitle}</h1>
         <p class="mt-3 text-muted">{t.welcomeBody}</p>
