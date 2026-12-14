@@ -1,0 +1,13 @@
+{
+  "alerts": [
+    { "prayer": "asr", "at": 1797253500000, "soon": true },
+    { "prayer": "asr", "at": 1797253800000, "soon": false }
+  ],
+  "labels": {
+    "names": { "fajr": "Fajr", "sunrise": "Sunrise", "dhuhr": "Dhuhr", "asr": "Asr", "maghrib": "Maghrib", "isha": "Isha" },
+    "inHm": "in {h}h {m}m",
+    "inM": "in {m} min",
+    "open": "Open Mawaqiti",
+    "quit": "Quit"
+  }
+}

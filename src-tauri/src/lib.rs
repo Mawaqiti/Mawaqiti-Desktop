@@ -331,6 +331,17 @@ mod tests {
         assert_eq!(next_text(&state(vec![]), 0), None);
     }
 
+    /// The page's `set_schedule` payload must deserialize. A key mismatch here once silently dropped every
+    /// schedule (no reminders, tray stuck on the logo). The same fixture is checked by tests/prayer.test.mjs.
+    #[test]
+    fn page_payload_is_accepted() {
+        let v: serde_json::Value = serde_json::from_str(include_str!("../../tests/fixtures/set-schedule.json")).unwrap();
+        let labels: Labels = serde_json::from_value(v["labels"].clone()).expect("labels from the page must deserialize");
+        let alerts: Vec<Alert> = serde_json::from_value(v["alerts"].clone()).expect("alerts from the page must deserialize");
+        assert_eq!((labels.in_hm.as_str(), labels.in_m.as_str()), ("in {h}h {m}m", "in {m} min"));
+        assert_eq!(alerts.len(), 2);
+    }
+
     #[test]
     fn every_prayer_has_a_tray_icon_with_and_without_the_dot() {
         for p in ["fajr", "dhuhr", "asr", "maghrib", "isha"] {

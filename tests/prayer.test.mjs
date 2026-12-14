@@ -1,7 +1,8 @@
 // Run: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alertSchedule, nextPrayer, recommendedMethod } from "../src/lib/prayer.ts";
+import { readFileSync } from "node:fs";
+import { alertSchedule, nextPrayer, recommendedMethod, trayLabels } from "../src/lib/prayer.ts";
 
 /** @type {import("../src/lib/prayer.ts").Settings} */
 const mecca = { city: "Makkah", lat: 21.4225, lng: 39.8262, method: "UmmAlQura", madhab: "shafi" };
@@ -41,4 +42,15 @@ test("a full year of alerts is computed fast enough to run on every window load"
   const ms = performance.now() - start;
   assert.ok(alerts.length > 3600, `only ${alerts.length} alerts`);
   assert.ok(ms < 500, `took ${ms.toFixed(0)} ms`);
+});
+
+// Contract with Rust: the payload the page sends to set_schedule must have exactly the keys Rust parses
+// (src-tauri/src/lib.rs test `page_payload_is_accepted` parses the same fixture).
+test("set_schedule payload keys match the shared fixture Rust parses", () => {
+  const fixture = JSON.parse(readFileSync(new URL("./fixtures/set-schedule.json", import.meta.url), "utf8"));
+  const prayers = { fajr: "", sunrise: "", dhuhr: "", asr: "", maghrib: "", isha: "" };
+  const labels = trayLabels({ prayers, inHM: "", inM: "", open: "", quit: "" });
+  assert.deepEqual(Object.keys(labels).sort(), Object.keys(fixture.labels).sort());
+  const [alert] = alertSchedule(mecca, new Date(), 1);
+  assert.deepEqual(Object.keys(alert).sort(), Object.keys(fixture.alerts[0]).sort());
 });

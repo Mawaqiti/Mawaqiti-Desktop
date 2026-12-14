@@ -4,7 +4,7 @@
   import { enable } from "@tauri-apps/plugin-autostart";
   import { ArrowLeft, MapPin, Maximize2, Minimize2, Minus, Settings2, X } from "@lucide/svelte";
   import { onMount } from "svelte";
-  import { PRAYERS, alertSchedule, loadSettings, nextPrayer, recommendedMethod, saveSettings, timesFor, type Settings } from "$lib/prayer";
+  import { PRAYERS, alertSchedule, loadSettings, trayLabels, nextPrayer, recommendedMethod, saveSettings, timesFor, type Settings } from "$lib/prayer";
   import { DICT, fmt, fmtDay, fmtHijri, i18n, inTime } from "$lib/i18n.svelte";
   import { ICONS, enter, spotlight } from "$lib/ui";
   import Rolling from "$lib/Rolling.svelte";
@@ -39,11 +39,12 @@
   $effect(() => {
     void day;
     if (!settings) return;
-    const labels = { names: t.prayers, inHM: t.inHM, inM: t.inM, open: t.open, quit: t.quit };
-    invoke("set_schedule", { alerts: alertSchedule(settings, new Date()), labels }).then(async () => {
-      // Started with Windows: the window was never shown, so free its memory now that Rust has the schedule.
-      if (!(await win.isVisible())) win.close();
-    });
+    invoke("set_schedule", { alerts: alertSchedule(settings, new Date()), labels: trayLabels(t) })
+      .then(async () => {
+        // Started with Windows: the window was never shown, so free its memory now that Rust has the schedule.
+        if (!(await win.isVisible())) win.close();
+      })
+      .catch((e) => console.error("set_schedule failed: reminders are not scheduled", e));
   });
 
   onMount(() => {
