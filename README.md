@@ -8,6 +8,18 @@ A small reminder 5 minutes before each prayer and another when it's time, from a
 
 English · العربية
 
+<br>
+
+<img src="docs/screenshots/dashboard-en.png" width="900" alt="Mawaqiti in English: the next prayer, Fajr, with a live countdown, the day's timeline, and all of today's prayer times">
+
+<sub>English</sub>
+
+<br>
+
+<img src="docs/screenshots/dashboard-ar.png" width="900" alt="مواقيتي بالعربية: الصلاة القادمة الفجر مع عدّ تنازلي، وخط اليوم، ومواقيت صلوات اليوم">
+
+<sub>العربية · right-to-left layout</sub>
+
 </div>
 
 ---
@@ -108,6 +120,7 @@ scripts/
   tray-icons.mjs             rebuilds the tray icons from the app's Lucide icons
   release.mjs                signed release build + latest.json for auto-update
 tests/                       Node tests (node --test)
+docs/screenshots/            app screenshots used in this README
 static/fonts/                Thmanyah Sans goes here (not in the repo, see above)
 ```
 
